@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
-import { loadTheme, type ThemeProps } from '@niskala/themes';
-import { cloudinaryURL, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@niskala/schema';
+import { loadTheme, type ThemeProps } from '@lirasa/themes';
+import { cloudinaryURL, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@lirasa/schema';
 import { api, ApiError, draftKeys, useThemes, type Inv } from '../api';
 import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, Textarea, cx, go, inputCls, useAuth } from '../ui';
 

@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/invitation"
-	"undangan-niskala/server/internal/store"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/invitation"
+	"undangan-lirasa/server/internal/store"
 )
 
 type clock struct{ t time.Time }

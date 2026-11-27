@@ -1,6 +1,6 @@
 // Panel registry tema: tambah, edit, nonaktifkan, dan hapus tema tanpa deploy.
 import { useEffect, useState } from 'react';
-import type { Palette, ThemeEntry } from '@niskala/schema';
+import type { Palette, ThemeEntry } from '@lirasa/schema';
 import { api, fetchThemes } from '../api';
 import { Badge, Button, Card, Field, Input, Notice, Spinner, Textarea, cx, inputCls, useAuth } from '../ui';
 

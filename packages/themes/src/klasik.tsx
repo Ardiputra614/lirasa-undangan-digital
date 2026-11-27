@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 // Tiap layout memberi CSS module sendiri + dekorasi (judul, sudut panel, divider);
 // urutan & logika bagian sama: salam → mempelai → kisah → acara → galeri → info → RSVP → tanda kasih → penutup.
 import type { ReactNode } from 'react';
-import { jam, tanggal, tanggalPanjang, groupDigits, waktuLalu, type PageData } from '@niskala/schema';
+import { jam, tanggal, tanggalPanjang, groupDigits, waktuLalu, type PageData } from '@lirasa/schema';
 import { Photo, openMap, saveCalendar, useCopy, useCountdown, useRSVP, type RSVPStatus } from './shared';
 
 /** Ornamen Klasik di Cloudinary (f_auto: AVIF/WebP sesuai browser, q_auto: kompresi otomatis). Server bisa menggantinya lewat ORNAMENT_BASE. */
@@ -261,7 +261,7 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
           {d.salamEnd !== '' && <p className={s.salamHi}>{d.salamEnd ?? "Wassalamu'alaikum Warahmatullahi Wabarakatuh"}</p>}
           {d.closingNames ? d.closingNames(`${groom.short} & ${bride.short}`) : <p className={s.closingNames}>{groom.short} &amp; {bride.short}</p>}
         </div>
-        {data.branding && <p className={s.foot}><a href="/?ref=footer">Dibuat dengan Niskala</a></p>}
+        {data.branding && <p className={s.foot}><a href="/?ref=footer">Dibuat dengan Lirasa</a></p>}
       </section>
     </div>
   );

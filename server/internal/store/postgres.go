@@ -20,7 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"undangan-niskala/server/internal/domain"
+	"undangan-lirasa/server/internal/domain"
 )
 
 type Postgres struct{ P *pgxpool.Pool }
@@ -543,3 +543,28 @@ func (s *Postgres) ListAudit(ctx context.Context, limit int) ([]domain.AuditLog,
 }
 
 var _ Store = (*Postgres)(nil)
+
+// ---------- Site settings ----------
+
+func (s *Postgres) GetSiteSettings(ctx context.Context) (*domain.SiteSettings, error) {
+	st := &domain.SiteSettings{}
+	err := s.P.QueryRow(ctx, `SELECT id, brand_name, brand_tagline, contact_email, contact_phone, contact_address, blog_title, blog_url, footer_text, updated_at, updated_by FROM site_settings ORDER BY updated_at DESC LIMIT 1`).
+		Scan(&st.ID, &st.BrandName, &st.BrandTagline, &st.ContactEmail, &st.ContactPhone, &st.ContactAddress, &st.BlogTitle, &st.BlogURL, &st.FooterText, &st.UpdatedAt, &st.UpdatedBy)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return &domain.SiteSettings{}, nil
+		}
+		return nil, mapErr(err)
+	}
+	return st, nil
+}
+
+func (s *Postgres) UpdateSiteSettings(ctx context.Context, st *domain.SiteSettings) error {
+	if st.ID != "" {
+		_, err := s.P.Exec(ctx, `UPDATE site_settings SET brand_name=$2, brand_tagline=$3, contact_email=$4, contact_phone=$5, contact_address=$6, blog_title=$7, blog_url=$8, footer_text=$9, updated_at=now(), updated_by=$10 WHERE id=$1`,
+			st.ID, st.BrandName, st.BrandTagline, st.ContactEmail, st.ContactPhone, st.ContactAddress, st.BlogTitle, st.BlogURL, st.FooterText, st.UpdatedBy)
+		return mapErr(err)
+	}
+	return mapErr(s.P.QueryRow(ctx, `INSERT INTO site_settings (brand_name, brand_tagline, contact_email, contact_phone, contact_address, blog_title, blog_url, footer_text, updated_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id::text, updated_at`,
+		st.BrandName, st.BrandTagline, st.ContactEmail, st.ContactPhone, st.ContactAddress, st.BlogTitle, st.BlogURL, st.FooterText, st.UpdatedBy).Scan(&st.ID, &st.UpdatedAt))
+}

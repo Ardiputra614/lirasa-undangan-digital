@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"undangan-niskala/server/internal/ratelimit"
+	"undangan-lirasa/server/internal/ratelimit"
 )
 
 var (

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"undangan-niskala/server/db"
-	"undangan-niskala/server/internal/domain"
+	"undangan-lirasa/server/db"
+	"undangan-lirasa/server/internal/domain"
 )
 
 // Uji yang SAMA dijalankan ke store memori dan PostgreSQL (TANDANG_TEST_PG), agar kode

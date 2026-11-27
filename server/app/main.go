@@ -10,16 +10,16 @@ import (
 	"syscall"
 	"time"
 
-	"undangan-niskala/server/internal/auth"
-	"undangan-niskala/server/internal/config"
-	"undangan-niskala/server/internal/httpapi"
-	"undangan-niskala/server/internal/invitation"
-	"undangan-niskala/server/internal/jobs"
-	"undangan-niskala/server/internal/media"
-	"undangan-niskala/server/internal/payment"
-	"undangan-niskala/server/internal/ratelimit"
-	"undangan-niskala/server/internal/redisx"
-	"undangan-niskala/server/internal/store"
+	"undangan-lirasa/server/internal/auth"
+	"undangan-lirasa/server/internal/config"
+	"undangan-lirasa/server/internal/httpapi"
+	"undangan-lirasa/server/internal/invitation"
+	"undangan-lirasa/server/internal/jobs"
+	"undangan-lirasa/server/internal/media"
+	"undangan-lirasa/server/internal/payment"
+	"undangan-lirasa/server/internal/ratelimit"
+	"undangan-lirasa/server/internal/redisx"
+	"undangan-lirasa/server/internal/store"
 )
 
 type redisLock struct{ c *redisx.Client }
@@ -40,7 +40,7 @@ func itoa(n int64) string {
 	}()))
 }
 
-// Run menjalankan server Niskala (API + web + dashboard + undangan) sampai menerima SIGINT/SIGTERM.
+// Run menjalankan server Lirasa (API + web + dashboard + undangan) sampai menerima SIGINT/SIGTERM.
 func Run() {
 	cfg := config.Load()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
@@ -129,7 +129,7 @@ func Run() {
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
-		log.Info("Niskala API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode)
+		log.Info("Lirasa API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Error("server", "err", err)
 			os.Exit(1)

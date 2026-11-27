@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"undangan-niskala/server/db"
+	"undangan-lirasa/server/db"
 )
 
 func TestLoadMigrationsEmbedded(t *testing.T) {

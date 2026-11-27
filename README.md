@@ -1,7 +1,7 @@
-# undangan-niskala — Niskala by ARVEPoS
+# undangan-lirasa — Lirasa by ARVEPoS
 
 Satu program Go: **API + website + dashboard + halaman undangan**. React di-compile lalu
-di-embed ke binary Go, jadi di server cukup **satu file** `undangan-niskala`.
+di-embed ke binary Go, jadi di server cukup **satu file** `undangan-lirasa`.
 
 | | |
 |---|---|
@@ -18,7 +18,7 @@ di-embed ke binary Go, jadi di server cukup **satu file** `undangan-niskala`.
 Butuh: **Go 1.23+** dan **Node.js 20+** (`go version`, `node -v`).
 
 ```bash
-cd undangan-niskala
+cd undangan-lirasa
 go mod tidy          # sekali saja: unduh library Go + buat go.sum
 cp .env.example .env # boleh dibiarkan apa adanya untuk coba lokal
 ```
@@ -37,9 +37,9 @@ Tanpa `DATABASE_URL`, data disimpan di memori dan sudah berisi data contoh (hila
 
 | Akun contoh | Peran | Kata sandi |
 |---|---|---|
-| `super@niskala.test` | superadmin | `123456` |
-| `admin@niskala.test` | admin | `123456` |
-| `client@niskala.test` | pelanggan | `123456` |
+| `super@lirasa.test` | superadmin | `123456` |
+| `admin@lirasa.test` | admin | `123456` |
+| `client@lirasa.test` | pelanggan | `123456` |
 
 Akun ini hanya ada di mode lokal (tanpa `DATABASE_URL`).
 
@@ -57,9 +57,9 @@ Opsi: `go run main.go -skip-build` (langsung jalan) · `go run main.go -build-on
 
 ```bash
 go run main.go -build-only                                   # build React terbaru
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o undangan-niskala main.go
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o undangan-lirasa main.go
 ```
-Hasilnya satu file `undangan-niskala` (sekitar 15 MB) berisi semua halaman. Salin ke server bersama `.env`, lalu jalankan `./undangan-niskala`.
+Hasilnya satu file `undangan-lirasa` (sekitar 15 MB) berisi semua halaman. Salin ke server bersama `.env`, lalu jalankan `./undangan-lirasa`.
 Server tidak butuh Node, folder `apps/`, atau file lain.
 Build untuk OS lain: `GOOS=linux GOARCH=amd64 go build …` (Windows: `GOOS=windows`, hasilnya `tandang.exe`).
 

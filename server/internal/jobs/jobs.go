@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"time"
 
-	"undangan-niskala/server/internal/payment"
+	"undangan-lirasa/server/internal/payment"
 )
 
 type Locker interface {

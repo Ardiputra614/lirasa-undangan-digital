@@ -1,7 +1,7 @@
 // Runtime halaman undangan: baca JSON yang di-inline Go, lalu muat chunk tema yang sesuai.
 import { createRoot } from 'react-dom/client';
 import { createElement } from 'react';
-import type { PageData } from '@niskala/schema';
+import type { PageData } from '@lirasa/schema';
 
 const el = document.getElementById('root')!;
 const data = JSON.parse(document.getElementById('tg-data')!.textContent || '{}') as PageData;

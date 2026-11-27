@@ -50,7 +50,7 @@ export default function Login() {
   );
   const codeField = <Field label="Kode 6 digit dari email"><Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="font-mono tracking-[.4em] text-lg text-center" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required /></Field>;
 
-  const title: Record<Step, string> = { masuk: 'Masuk ke Niskala', daftar: 'Buat akun', verifikasi: 'Verifikasi email', lupa: 'Lupa kata sandi', reset: 'Kata sandi baru' };
+  const title: Record<Step, string> = { masuk: 'Masuk ke Lirasa', daftar: 'Buat akun', verifikasi: 'Verifikasi email', lupa: 'Lupa kata sandi', reset: 'Kata sandi baru' };
 
   return (
     <div className="min-h-screen grid md:grid-cols-[1fr_520px]">
@@ -61,7 +61,7 @@ export default function Login() {
           <h1 className="font-display text-[64px] leading-[1] max-w-[13ch]">Undangan yang terasa disusun, bukan dirakit.</h1>
           <p className="text-muted mt-6 max-w-md leading-7">Masuk dengan email dan kata sandi, lalu lanjutkan draft undangan Anda.</p>
         </div>
-        <p className="text-xs text-muted">Dengan masuk, Anda menyetujui kebijakan privasi Niskala sesuai UU PDP No. 27/2022.</p>
+        <p className="text-xs text-muted">Dengan masuk, Anda menyetujui kebijakan privasi Lirasa sesuai UU PDP No. 27/2022.</p>
       </section>
       <section className="flex flex-col justify-center p-6 sm:p-12 bg-raised">
         <div className="md:hidden mb-10"><Wordmark /></div>

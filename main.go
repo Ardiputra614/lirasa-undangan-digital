@@ -2,7 +2,7 @@
 //
 //	go run main.go               # mode dev: build React otomatis bila ada perubahan, lalu jalan di :8080
 //	go run main.go -skip-build   # langsung jalan, tanpa build React
-//	go build -o undangan-niskala main.go  # satu binary siap deploy (React hasil build terakhir ikut di dalamnya)
+//	go build -o undangan-lirasa main.go  # satu binary siap deploy (React hasil build terakhir ikut di dalamnya)
 package main
 
 //go:generate node scripts/build.mjs all
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"undangan-niskala/server/app"
+	"undangan-lirasa/server/app"
 )
 
 func main() {

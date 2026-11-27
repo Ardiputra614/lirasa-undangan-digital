@@ -79,7 +79,7 @@ func (m SMTPMailer) Send(ctx context.Context, to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	msg := "From: " + mime.QEncoding.Encode("utf-8", "Niskala") + " <" + addrOnly(from) + ">\r\n" +
+	msg := "From: " + mime.QEncoding.Encode("utf-8", "Lirasa") + " <" + addrOnly(from) + ">\r\n" +
 		"To: " + to + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", subject) + "\r\n" +
 		"MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n" +
 		"Date: " + time.Now().Format(time.RFC1123Z) + "\r\n\r\n" + strings.ReplaceAll(body, "\n", "\r\n")
@@ -127,11 +127,11 @@ func (e *EmailCode) Send(ctx context.Context, purpose, email string) error {
 	if err := e.KV.Set(e.key(purpose, email), "0:"+e.hash(purpose, email, code), codeTTL); err != nil {
 		return err
 	}
-	subject, why := "Kode verifikasi Niskala", "memverifikasi email Anda"
+	subject, why := "Kode verifikasi Lirasa", "memverifikasi email Anda"
 	if purpose == "reset" {
-		subject, why = "Kode reset kata sandi Niskala", "mengganti kata sandi akun Anda"
+		subject, why = "Kode reset kata sandi Lirasa", "mengganti kata sandi akun Anda"
 	}
-	body := fmt.Sprintf("Kode Anda: %s\n\nMasukkan kode ini untuk %s. Berlaku 15 menit.\nJangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari Niskala.\n\nBila Anda tidak meminta kode ini, abaikan email ini.\n\n— Niskala", code, why)
+	body := fmt.Sprintf("Kode Anda: %s\n\nMasukkan kode ini untuk %s. Berlaku 15 menit.\nJangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari Lirasa.\n\nBila Anda tidak meminta kode ini, abaikan email ini.\n\n— Lirasa", code, why)
 	return e.Mailer.Send(ctx, email, subject, body)
 }
 

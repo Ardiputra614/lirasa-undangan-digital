@@ -32,7 +32,7 @@ export type Inv = {
 export const STATUS_LABEL: Record<string, string> = { draft: 'Draft', pending_payment: 'Menunggu pembayaran', active: 'Aktif', expired: 'Kedaluwarsa', archived: 'Diarsipkan' };
 // Registry tema dari server (tambah/edit/hapus lewat panel admin).
 import { useEffect, useState } from 'react';
-import type { ThemeEntry } from '@niskala/schema';
+import type { ThemeEntry } from '@lirasa/schema';
 let themeCache: Promise<ThemeEntry[]> | null = null;
 export const fetchThemes = (fresh = false) => {
   if (!themeCache || fresh) themeCache = api<{ themes: ThemeEntry[] }>('GET', '/themes').then((r) => r.themes);

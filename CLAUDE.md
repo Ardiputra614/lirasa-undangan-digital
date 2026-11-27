@@ -1,4 +1,4 @@
-Kamu membangun "Niskala by ARVEPoS" (proyek undangan-niskala), platform undangan digital. Sumber kebenaran:
+Kamu membangun "Lirasa by ARVEPoS" (proyek undangan-lirasa), platform undangan digital. Sumber kebenaran:
 - PRD.md untuk fitur, alur bisnis, dan arsitektur.
 - design-system/ untuk token dan aturan visual.
 - mockup/tandang-3-tema.html untuk tampilan 3 tema pertama. Tiru tampilannya persis, jangan improvisasi gaya.

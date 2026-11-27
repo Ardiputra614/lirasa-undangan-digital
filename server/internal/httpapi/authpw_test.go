@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
-	"undangan-niskala/server/internal/auth"
+	"undangan-lirasa/server/internal/auth"
 )
 
 // mailbox menangkap email agar kode bisa dibaca test.

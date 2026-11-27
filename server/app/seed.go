@@ -3,15 +3,15 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"undangan-niskala/server/internal/auth"
+	"undangan-lirasa/server/internal/auth"
 
 	"golang.org/x/crypto/bcrypt"
 	"time"
 
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/httpapi"
-	"undangan-niskala/server/internal/invitation"
-	"undangan-niskala/server/internal/themes"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/httpapi"
+	"undangan-lirasa/server/internal/invitation"
+	"undangan-lirasa/server/internal/themes"
 )
 
 // seed mengisi data contoh untuk dev lokal (SEED=0 untuk mematikan). Semua nama & nomor fiktif.
@@ -28,13 +28,13 @@ func seed(ctx context.Context, a *httpapi.App) {
 		panic(err)
 	}
 	pw := string(h)
-	super := &domain.User{Email: "super@niskala.test", Name: "Super", Role: domain.RoleSuperadmin}
+	super := &domain.User{Email: "super@lirasa.test", Name: "Super", Role: domain.RoleSuperadmin}
 	super.PasswordHash, super.EmailVerified = pw, true
 	_ = st.CreateUser(ctx, super)
-	admin := &domain.User{Email: "admin@niskala.test", Name: "Admin", Role: domain.RoleAdmin}
+	admin := &domain.User{Email: "admin@lirasa.test", Name: "Admin", Role: domain.RoleAdmin}
 	admin.PasswordHash, admin.EmailVerified = pw, true
 	_ = st.CreateUser(ctx, admin)
-	owner := &domain.User{Email: "client@niskala.test", Name: "Client", Phone: "6281234567890"}
+	owner := &domain.User{Email: "client@lirasa.test", Name: "Client", Phone: "6281234567890"}
 	owner.PasswordHash, owner.EmailVerified = pw, true
 	_ = st.CreateUser(ctx, owner)
 	other := &domain.User{Email: "dimas@contoh.id", Name: "Dimas"}

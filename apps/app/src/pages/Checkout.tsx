@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PACKAGES, RANK, rupiah } from '@niskala/schema';
+import { PACKAGES, RANK, rupiah } from '@lirasa/schema';
 import { api, type Inv } from '../api';
 import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, cx, fmtDate, go, useAuth } from '../ui';
 

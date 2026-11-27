@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"undangan-niskala/server/internal/ratelimit"
+	"undangan-lirasa/server/internal/ratelimit"
 )
 
 func newOTP() (*OTP, *LogSender) {

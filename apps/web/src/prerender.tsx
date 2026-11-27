@@ -10,7 +10,7 @@ import { POSTS, type Post } from './posts';
 
 const ROOT = join(process.cwd());
 const OUT = join(ROOT, 'apps/web/dist');
-const SITE = process.env.PUBLIC_URL ?? 'https://niskala.arvepos.com';
+const SITE = process.env.PUBLIC_URL ?? 'https://lirasa.arvepos.com';
 const API = process.env.THEMES_API ?? 'http://localhost:8080/api/v1/themes';
 
 // Tema diambil dari registry server saat build (agar tema baru dari admin ikut ter-prerender);
@@ -24,8 +24,8 @@ async function loadThemes(): Promise<ThemeEntry[]> {
 }
 
 type Meta = { path: string; title: string; description: string; jsonld?: object[]; noindex?: boolean; kelas?: string };
-const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'Niskala', url: SITE, logo: `${SITE}/og/undangan.png` };
-const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Niskala', url: SITE, inLanguage: 'id-ID' };
+const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'Lirasa', url: SITE, logo: `${SITE}/og/undangan.png` };
+const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Lirasa', url: SITE, inLanguage: 'id-ID' };
 const crumbs = (items: [string, string][]) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })) });
 
@@ -49,7 +49,7 @@ function page(m: Meta, body: ReactNode) {
 <meta name="description" content="${m.description}">
 <link rel="canonical" href="${SITE}${m.path}">
 ${m.noindex ? '<meta name="robots" content="noindex">' : ''}
-<meta property="og:type" content="website"><meta property="og:site_name" content="Niskala">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Lirasa">
 <meta property="og:title" content="${m.title}"><meta property="og:description" content="${m.description}">
 <meta property="og:url" content="${SITE}${m.path}"><meta property="og:image" content="${SITE}/og/undangan.png"><meta property="og:locale" content="id_ID">
 <meta name="twitter:card" content="summary_large_image">
@@ -71,7 +71,7 @@ ${ld}
 function Nav() {
   return (
     <header className="nav"><div className="wrap">
-      <a href="/" className="brand">Niskala<small>by ARVEPoS</small></a>
+      <a href="/" className="brand">Lirasa<small>by ARVEPoS</small></a>
       <nav aria-label="Utama"><a href="/tema">Tema</a><a href="/harga">Harga</a><a href="/blog">Blog</a></nav>
       <a className="btn sm" href="/app/#/tema">Buat undangan</a>
       <a className="login" href="/app/#/masuk">Masuk</a>
@@ -81,12 +81,12 @@ function Nav() {
 function Footer({ themes }: { themes: ThemeEntry[] }) {
   return (
     <footer className="foot"><div className="wrap foot-grid">
-      <div><a href="/" className="brand">Niskala<small>by ARVEPoS</small></a><p>Undangan digital dengan rasa editorial. Bayar sekali per acara, harga terbuka, privasi tamu terjaga.</p></div>
+      <div><a href="/" className="brand">Lirasa<small>by ARVEPoS</small></a><p>Undangan digital dengan rasa editorial. Bayar sekali per acara, harga terbuka, privasi tamu terjaga.</p></div>
       <div><b>Undangan</b><a href="/undangan-pernikahan-digital">Pernikahan</a></div>
       <div><b>Tema</b>{themes.slice(0, 6).map((t) => <a key={t.slug} href={`/tema/${t.slug}`}>{t.name}</a>)}</div>
-      <div><b>Niskala</b><a href="/harga">Harga</a><a href="/blog">Blog</a><a href="/app/#/masuk">Masuk</a></div>
+      <div><b>Lirasa</b><a href="/harga">Harga</a><a href="/blog">Blog</a><a href="/app/#/masuk">Masuk</a></div>
       <div><b>Bantuan</b><a href="/kontak">Kontak</a><a href="/kebijakan-privasi">Kebijakan privasi</a><a href="/syarat-ketentuan">Syarat &amp; ketentuan</a><a href="/kebijakan-refund">Kebijakan refund</a></div>
-    </div><div className="wrap fine">© 2026 Niskala by ARVEPoS</div></footer>
+    </div><div className="wrap fine">© 2026 Lirasa by ARVEPoS</div></footer>
   );
 }
 const Num = ({ n, children }: { n: string; children: ReactNode }) => <p className="num"><span>{n === "—" ? "—" : `${n} —`}</span> {children}</p>;
@@ -129,13 +129,13 @@ function PriceTable() {
 }
 
 const FAQ: [string, string][] = [
-  ['Berapa harga undangan digital di Niskala?', 'Paket Hemat mulai Rp75.000, Essentials Rp129.000, dan Signature Rp249.000. Bayar sekali per acara; kuota link nama tamu mengikuti paket.'],
+  ['Berapa harga undangan digital di Lirasa?', 'Paket Hemat mulai Rp75.000, Essentials Rp129.000, dan Signature Rp249.000. Bayar sekali per acara; kuota link nama tamu mengikuti paket.'],
   ['Apakah undangan saya muncul di Google?', 'Tidak, secara bawaan. Halaman undangan diberi noindex dan data tamu tidak pernah ada di HTML publik. Anda bisa mengaktifkan "tampilkan di Google" bila mau.'],
   ['Metode pembayaran apa saja yang tersedia?', 'QRIS, Virtual Account, e-wallet, Alfamart/Indomaret, dan kartu lewat iPaymu. Undangan aktif otomatis setelah pembayaran terverifikasi.'],
   ['Bagaimana aturan refund?', 'Uang kembali penuh dalam 7 hari bila undangan belum dibuka oleh lebih dari 20 tamu unik.'],
 ];
 const faqLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
-const productLd = PACKAGES.filter((p) => p.price > 0).map((p) => ({ '@context': 'https://schema.org', '@type': 'Product', name: `Undangan digital Niskala ${p.name}`, description: p.tagline, brand: { '@type': 'Brand', name: 'Niskala' },
+const productLd = PACKAGES.filter((p) => p.price > 0).map((p) => ({ '@context': 'https://schema.org', '@type': 'Product', name: `Undangan digital Lirasa ${p.name}`, description: p.tagline, brand: { '@type': 'Brand', name: 'Lirasa' },
   offers: { '@type': 'Offer', price: p.price, priceCurrency: 'IDR', availability: 'https://schema.org/InStock', url: `${SITE}/harga` } }));
 
 function Faq() {
@@ -163,9 +163,9 @@ const kontakBaris = [CONTACT.email && `Email: ${CONTACT.email}`, CONTACT.whatsap
 if (!kontakBaris.length) { console.warn('PERINGATAN: kontak di halaman /kontak belum diisi (apps/web/src/prerender.tsx, CONTACT)'); kontakBaris.push('Alamat kontak sedang disiapkan.'); }
 
 const DOCS: { path: string; h1: string; description: string; body: [string, string[]][] }[] = [
-  { path: '/kontak', h1: 'Kontak', description: 'Hubungi tim Niskala by ARVEPoS untuk bantuan membuat undangan pernikahan digital, pertanyaan pembayaran, permintaan refund, atau penghapusan data Anda.',
+  { path: '/kontak', h1: 'Kontak', description: 'Hubungi tim Lirasa by ARVEPoS untuk bantuan membuat undangan pernikahan digital, pertanyaan pembayaran, permintaan refund, atau penghapusan data Anda.',
     body: [['Hubungi kami', kontakBaris], ['Sertakan saat menghubungi', ['Email akun Anda, alamat undangan, dan nomor order (diawali TDG-) bila soal pembayaran.']]] },
-  { path: '/kebijakan-privasi', h1: 'Kebijakan privasi', description: 'Kebijakan privasi Niskala by ARVEPoS: data apa yang kami kumpulkan, untuk apa dipakai, pihak yang memprosesnya, berapa lama disimpan, dan apa saja hak Anda.',
+  { path: '/kebijakan-privasi', h1: 'Kebijakan privasi', description: 'Kebijakan privasi Lirasa by ARVEPoS: data apa yang kami kumpulkan, untuk apa dipakai, pihak yang memprosesnya, berapa lama disimpan, dan apa saja hak Anda.',
     body: [
       ['Data yang kami kumpulkan', ['Akun: nama, email, dan kata sandi yang disimpan dalam bentuk hash.', 'Undangan: nama mempelai dan orang tua, jadwal, lokasi, foto, dan nomor rekening yang Anda isikan.', 'Tamu: nama, nomor WhatsApp (disimpan terenkripsi), konfirmasi kehadiran, dan ucapan.', 'Teknis: cookie sesi untuk menjaga Anda tetap masuk dan catatan akses untuk keamanan.']],
       ['Tujuan', ['Data dipakai untuk menampilkan undangan, memproses pembayaran, mengirim kode verifikasi, dan mencegah penyalahgunaan. Kami tidak menjual data Anda.']],
@@ -173,17 +173,17 @@ const DOCS: { path: string; h1: string; description: string; body: [string, stri
       ['Penyimpanan', ['Setelah masa aktif habis, data undangan dan tamu dihapus 90 hari kemudian. Halaman undangan tidak diindeks mesin pencari kecuali Anda mengaktifkannya.']],
       ['Hak Anda', ['Sesuai UU PDP No. 27/2022, Anda dapat meminta salinan, perbaikan, atau penghapusan data lewat halaman Kontak. Saat memasukkan data tamu, pastikan Anda sudah mendapat persetujuan mereka.']],
     ] },
-  { path: '/syarat-ketentuan', h1: 'Syarat dan ketentuan', description: 'Syarat dan ketentuan layanan Niskala by ARVEPoS: akun, paket sekali bayar, kuota nama tamu, masa aktif undangan, isi yang dilarang, dan tanggung jawab.',
+  { path: '/syarat-ketentuan', h1: 'Syarat dan ketentuan', description: 'Syarat dan ketentuan layanan Lirasa by ARVEPoS: akun, paket sekali bayar, kuota nama tamu, masa aktif undangan, isi yang dilarang, dan tanggung jawab.',
     body: [
       ['Kredit gambar', ['Gunungan pada tema Kawung Emas diolah dari foto koleksi Tropenmuseum (TMnr 2267-176) di Wikimedia Commons, lisensi CC BY-SA 3.0; hasil olahannya tersedia dengan lisensi yang sama.']],
-      ['Layanan', ['Niskala by ARVEPoS menyediakan undangan pernikahan digital. Dengan memakai layanan ini, Anda menyetujui ketentuan berikut.']],
+      ['Layanan', ['Lirasa by ARVEPoS menyediakan undangan pernikahan digital. Dengan memakai layanan ini, Anda menyetujui ketentuan berikut.']],
       ['Akun', ['Anda bertanggung jawab menjaga kerahasiaan kata sandi dan seluruh aktivitas di akun Anda.']],
       ['Paket dan pembayaran', ['Bayar sekali per undangan lewat iPaymu. Batas foto, rekening, sesi acara, dan kuota link nama mengikuti paket yang dibeli. Undangan aktif setelah pembayaran terverifikasi.']],
       ['Masa aktif', ['Undangan aktif sampai 3 bulan setelah acara terakhir, paling cepat 3 bulan dan paling lama 12 bulan sejak pembayaran pertama.']],
       ['Isi undangan', ['Anda menjamin berhak memakai foto dan data yang diunggah. Dilarang memuat penipuan, pornografi, ujaran kebencian, atau melanggar hukum. Kami dapat menonaktifkan undangan yang melanggar.']],
       ['Batas tanggung jawab', ['Kami berusaha menjaga layanan selalu tersedia, tetapi gangguan jaringan atau pihak ketiga dapat terjadi. Tanggung jawab kami paling banyak sebesar biaya yang Anda bayarkan.']],
     ] },
-  { path: '/kebijakan-refund', h1: 'Kebijakan refund', description: 'Kebijakan refund Niskala by ARVEPoS: uang kembali penuh dalam 7 hari bila undangan belum dibuka lebih dari 20 tamu, beserta cara lengkap mengajukannya.',
+  { path: '/kebijakan-refund', h1: 'Kebijakan refund', description: 'Kebijakan refund Lirasa by ARVEPoS: uang kembali penuh dalam 7 hari bila undangan belum dibuka lebih dari 20 tamu, beserta cara lengkap mengajukannya.',
     body: [
       ['Syarat uang kembali', ['Refund penuh diberikan bila diajukan paling lambat 7 hari setelah pembayaran dan undangan belum dibuka oleh lebih dari 20 tamu unik.']],
       ['Cara mengajukan', ['Hubungi kami lewat halaman Kontak dengan menyertakan nomor order. Setelah refund disetujui, undangan kembali menjadi draft.']],
@@ -193,7 +193,7 @@ const DOCS: { path: string; h1: string; description: string; body: [string, stri
 
 // ---------- Halaman ----------
 const LANDINGS = [
-  { path: '/undangan-pernikahan-digital', h1: 'Undangan pernikahan digital yang terasa disusun, bukan dirakit.', kw: 'pernikahan', title: 'Undangan Pernikahan Digital, Harga Terbuka | Niskala',
+  { path: '/undangan-pernikahan-digital', h1: 'Undangan pernikahan digital yang terasa disusun, bukan dirakit.', kw: 'pernikahan', title: 'Undangan Pernikahan Digital, Harga Terbuka | Lirasa',
     description: 'Buat undangan pernikahan digital sendiri dalam 15 menit: tema editorial, RSVP, amplop digital, link personal per tamu. Mulai Rp75.000, cukup bayar sekali.', theme: 'botanikal' },
 ];
 
@@ -212,13 +212,13 @@ async function ogImage(file: string, kicker: string, title: string) {
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  await ogImage(join(OUT, 'og/undangan.png'), '01 — UNDANGAN', 'Niskala');
+  await ogImage(join(OUT, 'og/undangan.png'), '01 — UNDANGAN', 'Lirasa');
   if (existsSync(join(ROOT, 'apps/web/public/pratinjau'))) cpSync(join(ROOT, 'apps/web/public/pratinjau'), join(OUT, 'pratinjau'), { recursive: true });
   writeFileSync(join(OUT, 'web.css'), readFileSync(join(ROOT, 'apps/web/src/web.css'), 'utf8'));
   const themes = await loadThemes();
   const pages: string[] = [];
 
-  pages.push(page({ path: '/', kelas: 'cinta', title: 'Niskala — Undangan Digital dengan Rasa Editorial',
+  pages.push(page({ path: '/', kelas: 'cinta', title: 'Lirasa — Undangan Digital dengan Rasa Editorial',
     description: 'Undangan digital pernikahan yang terlihat beda: tema editorial, RSVP, amplop digital, dan link personal per tamu. Selesai 15 menit, harga mulai Rp75.000.',
     jsonld: [faqLd] }, <>
     <Nav />
@@ -270,8 +270,8 @@ async function main() {
     <Footer themes={themes} />
   </>));
 
-  pages.push(page({ path: '/harga', title: 'Harga Undangan Digital: Mulai Rp75.000 | Niskala',
-    description: 'Harga undangan digital Niskala: Hemat Rp75.000, Essentials Rp129.000, Signature Rp249.000. Bayar sekali, semua tema bebas dipakai, ada jaminan refund 7 hari.',
+  pages.push(page({ path: '/harga', title: 'Harga Undangan Digital: Mulai Rp75.000 | Lirasa',
+    description: 'Harga undangan digital Lirasa: Hemat Rp75.000, Essentials Rp129.000, Signature Rp249.000. Bayar sekali, semua tema bebas dipakai, ada jaminan refund 7 hari.',
     jsonld: [...productLd, faqLd, crumbs([['Beranda', '/'], ['Harga', '/harga']])] }, <>
     <Nav />
     <main className="wrap sect">
@@ -285,8 +285,8 @@ async function main() {
     <Footer themes={themes} />
   </>));
 
-  pages.push(page({ path: '/tema', title: 'Tema Undangan Digital: Botanikal, Mewah, Kawung | Niskala',
-    description: 'Galeri tema undangan pernikahan digital Niskala dengan demo langsung: Botanikal, Mewah, dan Kawung Emas. Palet warna terkurasi untuk setiap pilihan tema.',
+  pages.push(page({ path: '/tema', title: 'Tema Undangan Digital: Botanikal, Mewah, Kawung | Lirasa',
+    description: 'Galeri tema undangan pernikahan digital Lirasa dengan demo langsung: Botanikal, Mewah, dan Kawung Emas. Palet warna terkurasi untuk setiap pilihan tema.',
     jsonld: [crumbs([['Beranda', '/'], ['Tema', '/tema']])] }, <>
     <Nav />
     <main className="wrap sect">
@@ -299,7 +299,7 @@ async function main() {
   </>));
 
   for (const t of themes) {
-    const title = `Tema ${t.name} — Undangan Digital ${t.collection} | Niskala`.slice(0, 60);
+    const title = `Tema ${t.name} — Undangan Digital ${t.collection} | Lirasa`.slice(0, 60);
     let desc = `Tema undangan digital ${t.name} dari koleksi ${t.collection}. ${t.description}`;
     desc = desc.length > 156 ? desc.slice(0, 155).replace(/\s+\S*$/, '') + '.' : (desc + ' Coba demo gratis, bayar sekali per acara.').slice(0, 160);
     while (desc.length < 150) desc += ' Coba gratis.'.slice(0, 160 - desc.length);
@@ -335,7 +335,7 @@ async function main() {
     </>));
   }
 
-  pages.push(page({ path: '/blog', title: 'Blog Niskala: Kata-kata Undangan, Adat, dan Budget', description: 'Panduan menyiapkan pernikahan: contoh kata-kata undangan formal, islami, Jawa, dan Sunda, etika amplop digital, serta checklist dan budget nikah yang realistis.',
+  pages.push(page({ path: '/blog', title: 'Blog Lirasa: Kata-kata Undangan, Adat, dan Budget', description: 'Panduan menyiapkan pernikahan: contoh kata-kata undangan formal, islami, Jawa, dan Sunda, etika amplop digital, serta checklist dan budget nikah yang realistis.',
     jsonld: [crumbs([['Beranda', '/'], ['Blog', '/blog']])] }, <>
     <Nav />
     <main className="wrap sect"><Num n="—">Blog</Num><h1>Catatan menuju hari H</h1>
@@ -347,7 +347,7 @@ async function main() {
   for (const p of POSTS) pages.push(postPage(p, themes));
 
   for (const d of DOCS) {
-    pages.push(page({ path: d.path, title: `${d.h1} | Niskala`, description: d.description, jsonld: [crumbs([['Beranda', '/'], [d.h1, d.path]])] }, <>
+    pages.push(page({ path: d.path, title: `${d.h1} | Lirasa`, description: d.description, jsonld: [crumbs([['Beranda', '/'], [d.h1, d.path]])] }, <>
       <Nav />
       <main className="wrap sect doc">
         <h1>{d.h1}</h1>
@@ -357,13 +357,13 @@ async function main() {
     </>));
   }
 
-  page({ path: '/404.html', title: 'Halaman tidak ditemukan | Niskala', noindex: true, description: 'Halaman yang Anda cari tidak ada atau sudah dipindahkan. Kembali ke beranda Niskala untuk melihat tema, harga, dan cara membuat undangan digital sendiri.' }, <>
+  page({ path: '/404.html', title: 'Halaman tidak ditemukan | Lirasa', noindex: true, description: 'Halaman yang Anda cari tidak ada atau sudah dipindahkan. Kembali ke beranda Lirasa untuk melihat tema, harga, dan cara membuat undangan digital sendiri.' }, <>
     <Nav /><main className="wrap sect"><Num n="404">Tidak ditemukan</Num><h1>Halaman ini tidak ada.</h1><p className="lead">Mungkin link undangan salah ketik, atau undangannya sudah diarsipkan.</p><a className="btn" href="/">Kembali ke beranda</a></main><Footer themes={themes} />
   </>);
 
-  writeFileSync(join(OUT, 'llms.txt'), `# Niskala
+  writeFileSync(join(OUT, 'llms.txt'), `# Lirasa
 
-> Niskala adalah platform self-service untuk membuat undangan digital pernikahan di Indonesia. Pengguna memilih tema, mengisi data, membayar, lalu undangan aktif dalam kurang dari 15 menit.
+> Lirasa adalah platform self-service untuk membuat undangan digital pernikahan di Indonesia. Pengguna memilih tema, mengisi data, membayar, lalu undangan aktif dalam kurang dari 15 menit.
 
 ## Harga (bayar sekali per acara, semua tema di semua paket)
 - Coba: gratis, pratinjau dengan watermark, aktif 3 hari.
@@ -387,7 +387,7 @@ async function main() {
 
 function postPage(p: Post, themes: ThemeEntry[]) {
   return page({ path: `/blog/${p.slug}`, title: p.seoTitle, description: p.description,
-    jsonld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, datePublished: p.date, dateModified: p.date, author: { '@type': 'Organization', name: 'Niskala' }, publisher: org, mainEntityOfPage: `${SITE}/blog/${p.slug}`, inLanguage: 'id-ID' },
+    jsonld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, datePublished: p.date, dateModified: p.date, author: { '@type': 'Organization', name: 'Lirasa' }, publisher: org, mainEntityOfPage: `${SITE}/blog/${p.slug}`, inLanguage: 'id-ID' },
       crumbs([['Beranda', '/'], ['Blog', '/blog'], [p.title, `/blog/${p.slug}`]])] }, <>
     <Nav />
     <main className="wrap sect article">

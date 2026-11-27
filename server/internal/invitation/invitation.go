@@ -20,9 +20,9 @@ import (
 	"time"
 	"unicode"
 
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/ratelimit"
-	"undangan-niskala/server/internal/store"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/ratelimit"
+	"undangan-lirasa/server/internal/store"
 )
 
 var (

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { tanggal } from '@niskala/schema';
+import { tanggal } from '@lirasa/schema';
 import { MusicButton, PreviewBar, guestName, reducedMotion, useMusic, useOpen, useReveal, type ThemeProps } from '../shared';
 import { KlasikBody, ORN, cx, useAssets, type Deco } from '../klasik';
 import { Cinta } from '../klasikOrn';

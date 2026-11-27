@@ -1,7 +1,7 @@
 // /dev/themes: ketiga tema dengan data contoh, masing-masing di bingkai HP seperti mockup.
 import { createRoot } from 'react-dom/client';
 import { useRef, useState, type ComponentType } from 'react';
-import { SAMPLE, type PageData, type ThemeName } from '@niskala/schema';
+import { SAMPLE, type PageData, type ThemeName } from '@lirasa/schema';
 import Botanikal from '../../../packages/themes/src/layouts/Botanikal';
 import Mewah from '../../../packages/themes/src/layouts/Mewah';
 import Pawiwahan from '../../../packages/themes/src/layouts/Pawiwahan';
@@ -42,7 +42,7 @@ function Dev() {
   const guest = params.get('to') ?? 'Bapak Andi Pratama & Keluarga';
   return (
     <main className="shell">
-      <h1>Niskala — layout tema undangan</h1>
+      <h1>Lirasa — layout tema undangan</h1>
       <p className="lead">Komponen React produksi (packages/themes) dengan data contoh. Tekan "Buka undangan" lalu scroll. Data fiktif.</p>
       <div className="row">{THEMES.filter((t) => !only || t.id === only).map((t) => <Phone key={t.id} t={t} guest={guest} />)}</div>
     </main>

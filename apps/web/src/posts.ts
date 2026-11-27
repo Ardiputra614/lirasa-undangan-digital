@@ -19,7 +19,7 @@ export const POSTS: Post[] = [
       '## Bahasa Sunda',
       '> Kalayan nyuhunkeun rahmat sareng ridho Gusti Alloh SWT, simkuring ngondang Bapa/Ibu/Saderek kanggo sumping kana acara nikahan putra-putri simkuring.',
       '## Menulis nama tamu',
-      'Tulis nama sesuai cara keluarga biasa menyapa: "Bapak Andi Pratama & Keluarga" lebih hangat daripada nama lengkap dengan semua gelar. Di Niskala, nama ini muncul di sampul lewat link personal per tamu.',
+      'Tulis nama sesuai cara keluarga biasa menyapa: "Bapak Andi Pratama & Keluarga" lebih hangat daripada nama lengkap dengan semua gelar. Di Lirasa, nama ini muncul di sampul lewat link personal per tamu.',
     ],
   },
   {

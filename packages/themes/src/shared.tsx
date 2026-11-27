@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from 'react';
-import { cloudinaryURL, icsFor, type EventItem, type PageData, type Photo as PhotoT } from '@niskala/schema';
+import { cloudinaryURL, icsFor, type EventItem, type PageData, type Photo as PhotoT } from '@lirasa/schema';
 import './shared.css';
 import './ornaments.css';
 

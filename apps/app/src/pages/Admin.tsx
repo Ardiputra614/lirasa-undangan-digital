@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { rupiah } from '@niskala/schema';
+import { rupiah } from '@lirasa/schema';
 import { api } from '../api';
 import ThemesAdmin from './ThemesAdmin';
 import { Badge, Button, Card, Notice, Shell, Spinner, StatusBadge, cx, fmtDateTime, useAuth, useHalaman } from '../ui';

@@ -3,50 +3,50 @@
 ## Build di komputer sendiri
 ```
 go run main.go -build-only
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist-vps/undangan-niskala main.go
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist-vps/undangan-lirasa main.go
 ```
 Matikan server lokal di port 8080 sebelum build: build website mengambil daftar tema dari server tersebut.
 Isi `CONTACT` di `apps/web/src/prerender.tsx` sebelum build.
 
 ## Yang diunggah
-Hanya isi folder `dist-vps/`: `undangan-niskala`, `env.contoh`, `niskala.service`, `nginx-niskala.conf`.
+Hanya isi folder `dist-vps/`: `undangan-lirasa`, `env.contoh`, `lirasa.service`, `nginx-lirasa.conf`.
 Kode sumber, `node_modules`, Go, dan Node tidak perlu ada di server.
 
 ## Pasang pertama kali
-Arahkan DNS A `niskala.arvepos.com` ke IP VPS, lalu:
+Arahkan DNS A `lirasa.arvepos.com` ke IP VPS, lalu:
 ```
 # di komputer sendiri
 scp dist-vps/* user@IP_VPS:/tmp/
 
 # di VPS
 sudo apt update && sudo apt install -y nginx certbot python3-certbot-nginx
-sudo useradd --system --no-create-home niskala
-sudo mkdir -p /opt/niskala
-sudo mv /tmp/undangan-niskala /opt/niskala/
-sudo mv /tmp/env.contoh /opt/niskala/.env
-sudo chmod 755 /opt/niskala/undangan-niskala
-sudo nano /opt/niskala/.env
-sudo chown niskala:niskala /opt/niskala/.env && sudo chmod 600 /opt/niskala/.env
-sudo mv /tmp/niskala.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now niskala
-sudo mv /tmp/nginx-niskala.conf /etc/nginx/sites-available/niskala
-sudo ln -s /etc/nginx/sites-available/niskala /etc/nginx/sites-enabled/
+sudo useradd --system --no-create-home lirasa
+sudo mkdir -p /opt/lirasa
+sudo mv /tmp/undangan-lirasa /opt/lirasa/
+sudo mv /tmp/env.contoh /opt/lirasa/.env
+sudo chmod 755 /opt/lirasa/undangan-lirasa
+sudo nano /opt/lirasa/.env
+sudo chown lirasa:lirasa /opt/lirasa/.env && sudo chmod 600 /opt/lirasa/.env
+sudo mv /tmp/lirasa.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now lirasa
+sudo mv /tmp/nginx-lirasa.conf /etc/nginx/sites-available/lirasa
+sudo ln -s /etc/nginx/sites-available/lirasa /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d niskala.arvepos.com
+sudo certbot --nginx -d lirasa.arvepos.com
 sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable
 ```
 
 ## Cek
 ```
-curl -s https://niskala.arvepos.com/healthz
-sudo journalctl -u niskala -n 50
+curl -s https://lirasa.arvepos.com/healthz
+sudo journalctl -u lirasa -n 50
 ```
 
 ## Update
 ```
-scp dist-vps/undangan-niskala user@IP_VPS:/tmp/
+scp dist-vps/undangan-lirasa user@IP_VPS:/tmp/
 # di VPS
-sudo cp /opt/niskala/undangan-niskala /opt/niskala/undangan-niskala.lama
-sudo install -m 755 /tmp/undangan-niskala /opt/niskala/undangan-niskala
-sudo systemctl restart niskala
+sudo cp /opt/lirasa/undangan-lirasa /opt/lirasa/undangan-lirasa.lama
+sudo install -m 755 /tmp/undangan-lirasa /opt/lirasa/undangan-lirasa
+sudo systemctl restart lirasa
 ```

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"undangan-niskala/server/internal/themes"
+	"undangan-lirasa/server/internal/themes"
 )
 
 // ornamentSQL mencetak migrasi 00004 (kolom ornaments + isi bawaan).

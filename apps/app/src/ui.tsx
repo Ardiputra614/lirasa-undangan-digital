@@ -74,7 +74,7 @@ export function Notice({ tone = 'muted', children }: { tone?: 'muted' | 'error' 
     tone === 'error' && 'border-danger/40 text-danger bg-danger/5', tone === 'ok' && 'border-sage/40 text-sage bg-sage/5', tone === 'muted' && 'border-line text-muted bg-raised')}>{children}</div>;
 }
 
-export function Wordmark() { return <a href="/" aria-label="Niskala, ke beranda" className="font-display text-[22px] sm:text-[26px] leading-none text-ink">Niskala<span className="block font-sans text-[10px] tracking-[.08em] text-muted">by ARVEPoS</span></a>; }
+export function Wordmark() { return <a href="/" aria-label="Lirasa, ke beranda" className="font-display text-[22px] sm:text-[26px] leading-none text-ink">Lirasa<span className="block font-sans text-[10px] tracking-[.08em] text-muted">by ARVEPoS</span></a>; }
 
 export function Shell({ children, wide, title, actions, crumbs }: { children: ReactNode; wide?: boolean; title?: ReactNode; actions?: ReactNode; crumbs?: ReactNode }) {
   const { user } = useAuth();

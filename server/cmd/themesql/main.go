@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"undangan-niskala/server/internal/themes"
+	"undangan-lirasa/server/internal/themes"
 )
 
 func q(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }

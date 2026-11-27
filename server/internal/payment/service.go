@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/invitation"
-	"undangan-niskala/server/internal/store"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/invitation"
+	"undangan-lirasa/server/internal/store"
 )
 
 // Notifier mengirim invoice/pengingat lewat email & WhatsApp. Implementasi dev hanya mencatat log.
@@ -167,7 +167,7 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 	}
 	res, err := s.Gateway.CreateRedirect(ctx, RedirectRequest{
 		ReferenceID:  o.ReferenceID,
-		Product:      fmt.Sprintf("Niskala %s (%s)", domain.Packages[o.Package].Name, kind),
+		Product:      fmt.Sprintf("Lirasa %s (%s)", domain.Packages[o.Package].Name, kind),
 		Amount:       payable,
 		BuyerName:    in.BuyerName,
 		BuyerEmail:   in.BuyerEmail,

@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"undangan-niskala/server/internal/auth"
-	"undangan-niskala/server/internal/config"
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/invitation"
-	"undangan-niskala/server/internal/media"
-	"undangan-niskala/server/internal/payment"
-	"undangan-niskala/server/internal/ratelimit"
-	"undangan-niskala/server/internal/store"
-	"undangan-niskala/server/internal/themes"
+	"undangan-lirasa/server/internal/auth"
+	"undangan-lirasa/server/internal/config"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/invitation"
+	"undangan-lirasa/server/internal/media"
+	"undangan-lirasa/server/internal/payment"
+	"undangan-lirasa/server/internal/ratelimit"
+	"undangan-lirasa/server/internal/store"
+	"undangan-lirasa/server/internal/themes"
 )
 
 type nopPurge struct{}

@@ -402,3 +402,30 @@ type AuditLog struct {
 	Diff      string    `json:"diff"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+// ---------- Pengaturan situs global (superadmin) ----------
+
+type SiteSettings struct {
+	ID             string    `json:"id"`
+	BrandName      string    `json:"brand_name"`
+	BrandTagline   string    `json:"brand_tagline,omitempty"`
+	ContactEmail   string    `json:"contact_email,omitempty"`
+	ContactPhone   string    `json:"contact_phone,omitempty"`
+	ContactAddress string    `json:"contact_address,omitempty"`
+	BlogTitle      string    `json:"blog_title,omitempty"`
+	BlogURL        string    `json:"blog_url,omitempty"`
+	FooterText     string    `json:"footer_text,omitempty"`
+	UpdatedAt      time.Time `json:"updated_at"`
+	UpdatedBy      string    `json:"updated_by,omitempty"`
+}
+
+var DefaultSiteSettings = SiteSettings{
+	BrandName:     "Lirasa",
+	BrandTagline:  "Undangan Digital Bermakna",
+	ContactEmail:  "hello@lirasa.arvepos.com",
+	ContactPhone:  "",
+	ContactAddress: "",
+	BlogTitle:     "Blog Lirasa",
+	BlogURL:       "",
+	FooterText:    "© Lirasa — Undangan Digital",
+}

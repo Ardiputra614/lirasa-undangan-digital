@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 
-	"undangan-niskala/server/internal/domain"
+	"undangan-lirasa/server/internal/domain"
 )
 
 var (
@@ -81,4 +81,8 @@ type Store interface {
 	// Audit
 	AddAudit(ctx context.Context, a domain.AuditLog) error
 	ListAudit(ctx context.Context, limit int) ([]domain.AuditLog, error)
+
+	// Site settings (superadmin)
+	GetSiteSettings(ctx context.Context) (*domain.SiteSettings, error)
+	UpdateSiteSettings(ctx context.Context, s *domain.SiteSettings) error
 }

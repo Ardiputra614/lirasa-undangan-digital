@@ -110,7 +110,7 @@ export function cloudinaryURL(cloud: string, p: Photo, w: number): string | unde
 export function icsFor(title: string, e: EventItem, url: string): string {
   const f = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const end = e.end ?? new Date(new Date(e.start).getTime() + 2 * 3600e3).toISOString();
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Niskala//Undangan//ID', 'BEGIN:VEVENT', `UID:${e.id}-${f(e.start)}@tandang.id`, `DTSTAMP:${f(new Date().toISOString())}`,
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Lirasa//Undangan//ID', 'BEGIN:VEVENT', `UID:${e.id}-${f(e.start)}@tandang.id`, `DTSTAMP:${f(new Date().toISOString())}`,
     `DTSTART:${f(e.start)}`, `DTEND:${f(end)}`, `SUMMARY:${title} — ${e.name}`, `LOCATION:${e.venue}, ${e.address}`, `URL:${url}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 

@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"time"
 
-	"undangan-niskala/server/db"
-	"undangan-niskala/server/internal/config"
-	"undangan-niskala/server/internal/store"
+	"undangan-lirasa/server/db"
+	"undangan-lirasa/server/internal/config"
+	"undangan-lirasa/server/internal/store"
 )
 
 func openStore(cfg config.Config, log *slog.Logger) (store.Store, error) {

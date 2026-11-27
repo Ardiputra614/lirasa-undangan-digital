@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"undangan-niskala/server/internal/auth"
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/store"
+	"undangan-lirasa/server/internal/auth"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/store"
 )
 
 // Login email + kata sandi, verifikasi email via kode 6 digit (SMTP).

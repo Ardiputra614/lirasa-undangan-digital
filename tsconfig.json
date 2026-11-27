@@ -3,7 +3,7 @@
     "target": "ES2020", "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx",
     "strict": true, "skipLibCheck": true, "noEmit": true, "allowImportingTsExtensions": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": [],
-    "paths": { "@niskala/schema": ["./packages/schema/src/index.ts"], "@niskala/themes": ["./packages/themes/src/index.ts"] }
+    "paths": { "@lirasa/schema": ["./packages/schema/src/index.ts"], "@lirasa/themes": ["./packages/themes/src/index.ts"] }
   },
   "include": ["apps/*/src", "packages/*/src", "scripts/*.d.ts"]
 }

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"undangan-niskala/server/internal/redisx"
+	"undangan-lirasa/server/internal/redisx"
 )
 
 type Limiter interface {

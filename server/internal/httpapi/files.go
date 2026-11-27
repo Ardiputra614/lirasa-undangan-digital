@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing/fstest"
 
-	"undangan-niskala/server/internal/config"
-	"undangan-niskala/server/web"
+	"undangan-lirasa/server/internal/config"
+	"undangan-lirasa/server/web"
 )
 
 // Files = frontend hasil build: situs marketing, dashboard (/app), runtime undangan (/assets/invite).

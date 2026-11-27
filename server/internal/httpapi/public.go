@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/invitation"
-	"undangan-niskala/server/internal/media"
-	"undangan-niskala/server/internal/payment"
-	"undangan-niskala/server/internal/store"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/invitation"
+	"undangan-lirasa/server/internal/media"
+	"undangan-lirasa/server/internal/payment"
+	"undangan-lirasa/server/internal/store"
 )
 
 // ---------- File statis ----------
@@ -351,9 +351,9 @@ var shellTpl = template.Must(template.New("shell").Parse(`<!doctype html>
 .tg-boot{min-height:100vh}</style>
 </head>
 <body>
-{{if .Expired}}<main class="tg-end"><div><small>Terima kasih</small><h1>{{.Couple}}</h1><p>Acara sudah berlalu. Terima kasih atas doa, kehadiran, dan ucapan yang telah Anda kirimkan.</p><p style="font-size:12px">Dibuat dengan Niskala</p></div></main>
+{{if .Expired}}<main class="tg-end"><div><small>Terima kasih</small><h1>{{.Couple}}</h1><p>Acara sudah berlalu. Terima kasih atas doa, kehadiran, dan ucapan yang telah Anda kirimkan.</p><p style="font-size:12px">Dibuat dengan Lirasa</p></div></main>
 {{else if .PreviewEnded}}<main class="tg-end"><div><small>Pratinjau berakhir</small><h1>{{.Couple}}</h1><p>Link pratinjau gratis hanya aktif 3 hari. Pemilik undangan dapat mengaktifkannya dari dashboard.</p></div></main>
-{{else if .Locked}}<main class="tg-end"><div><small>Undangan pernikahan</small><h1>{{.Couple}}</h1><p>Undangan ini hanya bisa dibuka lewat link pribadi yang dikirim mempelai kepada Anda.</p><p style="font-size:12px">Dibuat dengan Niskala</p></div></main>
+{{else if .Locked}}<main class="tg-end"><div><small>Undangan pernikahan</small><h1>{{.Couple}}</h1><p>Undangan ini hanya bisa dibuka lewat link pribadi yang dikirim mempelai kepada Anda.</p><p style="font-size:12px">Dibuat dengan Lirasa</p></div></main>
 {{else}}<div id="root" class="tg-boot" data-theme="{{.Theme}}" data-js="{{.ThemeJS}}"></div>
 <noscript><main class="tg-end"><div><small>Undangan</small><h1>{{.Couple}}</h1><p>{{.DateLine}}</p><p>Aktifkan JavaScript untuk membuka undangan lengkap.</p></div></main></noscript>
 <script id="tg-data" type="application/json">{{.Data}}</script>

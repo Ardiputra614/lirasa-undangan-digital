@@ -2,7 +2,7 @@
 // Di produksi, isi awal ini dimasukkan lewat migrasi (00003–00006); setelahnya dikelola dari panel admin.
 package themes
 
-import "undangan-niskala/server/internal/domain"
+import "undangan-lirasa/server/internal/domain"
 
 type V = map[string]string
 

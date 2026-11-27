@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"undangan-niskala/server/internal/domain"
+	"undangan-lirasa/server/internal/domain"
 )
 
 // Memory adalah Store in-memory yang aman dipakai bersamaan. Untuk dev dan test.
@@ -26,8 +26,9 @@ type Memory struct {
 	promos map[string]*domain.PromoCode
 	themes map[string]*domain.Theme
 	audit  []domain.AuditLog
+	siteSettings *domain.SiteSettings
 	Now    func() time.Time
-}
+	}
 
 func NewMemory() *Memory {
 	return &Memory{
@@ -604,4 +605,39 @@ func (m *Memory) ListAudit(_ context.Context, limit int) ([]domain.AuditLog, err
 		out = append(out, m.audit[i])
 	}
 	return out, nil
+}
+
+// ---------- Site settings ----------
+
+func (m *Memory) GetSiteSettings(_ context.Context) (*domain.SiteSettings, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	// Simpan satu baris setting di map themes sebagai tempat sederhana; gunakan slice audit sebagai fallback? Pakai field terpisah.
+	if m.siteSettings == nil {
+		m.siteSettings = &domain.DefaultSiteSettings
+		m.siteSettings.ID = "default"
+	}
+	out := *m.siteSettings
+	return &out, nil
+}
+
+func (m *Memory) UpdateSiteSettings(_ context.Context, st *domain.SiteSettings) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.siteSettings == nil {
+		m.siteSettings = &domain.DefaultSiteSettings
+	}
+	m.siteSettings.BrandName = st.BrandName
+	m.siteSettings.BrandTagline = st.BrandTagline
+	m.siteSettings.ContactEmail = st.ContactEmail
+	m.siteSettings.ContactPhone = st.ContactPhone
+	m.siteSettings.ContactAddress = st.ContactAddress
+	m.siteSettings.BlogTitle = st.BlogTitle
+	m.siteSettings.BlogURL = st.BlogURL
+	m.siteSettings.FooterText = st.FooterText
+	m.siteSettings.UpdatedBy = st.UpdatedBy
+	m.siteSettings.UpdatedAt = m.Now()
+	st.ID = m.siteSettings.ID
+	st.UpdatedAt = m.siteSettings.UpdatedAt
+	return nil
 }

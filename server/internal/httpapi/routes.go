@@ -15,13 +15,13 @@ import (
 	"strings"
 	"time"
 
-	"undangan-niskala/server/internal/auth"
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/invitation"
-	"undangan-niskala/server/internal/media"
-	"undangan-niskala/server/internal/payment"
-	"undangan-niskala/server/internal/store"
-	"undangan-niskala/server/internal/xlsx"
+	"undangan-lirasa/server/internal/auth"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/invitation"
+	"undangan-lirasa/server/internal/media"
+	"undangan-lirasa/server/internal/payment"
+	"undangan-lirasa/server/internal/store"
+	"undangan-lirasa/server/internal/xlsx"
 )
 
 func (a *App) routes(m *http.ServeMux) {
@@ -92,6 +92,9 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("PATCH /api/v1/admin/wishes/{wid}", a.requireAdmin(a.adminModerate))
 	m.HandleFunc("POST /api/v1/admin/orders/{ref}/refund", a.requireSuperadmin(a.adminRefund))
 	m.HandleFunc("PATCH /api/v1/admin/users/{uid}/role", a.requireSuperadmin(a.adminSetRole))
+	m.HandleFunc("GET /api/v1/admin/site-settings", a.requireSuperadmin(a.adminGetSiteSettings))
+	m.HandleFunc("PUT /api/v1/admin/site-settings", a.requireSuperadmin(a.adminUpdateSiteSettings))
+	m.HandleFunc("POST /api/v1/admin/orders/{ref}/pay", a.requireSuperadmin(a.adminManualPay))
 	m.HandleFunc("GET /api/v1/admin/audit", a.requireAdmin(a.adminAudit))
 
 	// Internal: purge cache CDN per slug
@@ -764,7 +767,7 @@ func firstNonEmpty(s ...string) string {
 			return x
 		}
 	}
-	return "Pelanggan Niskala"
+	return "Pelanggan Lirasa"
 }
 
 func (a *App) upgradeOrder(w http.ResponseWriter, r *http.Request) {

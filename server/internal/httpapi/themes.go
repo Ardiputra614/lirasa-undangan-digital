@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"sort"
 
-	"undangan-niskala/server/internal/domain"
-	"undangan-niskala/server/internal/store"
-	"undangan-niskala/server/internal/themes"
+	"undangan-lirasa/server/internal/domain"
+	"undangan-lirasa/server/internal/store"
+	"undangan-lirasa/server/internal/themes"
 )
 
 // layouts: layout yang benar-benar ada di build frontend (apps/invite/dist/manifest.json).
