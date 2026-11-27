@@ -1,0 +1,346 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"undangan-niskala/server/internal/auth"
+	"undangan-niskala/server/internal/config"
+	"undangan-niskala/server/internal/domain"
+	"undangan-niskala/server/internal/invitation"
+	"undangan-niskala/server/internal/media"
+	"undangan-niskala/server/internal/payment"
+	"undangan-niskala/server/internal/ratelimit"
+	"undangan-niskala/server/internal/store"
+	"undangan-niskala/server/internal/themes"
+)
+
+type nopPurge struct{}
+
+func (nopPurge) PurgeSlug(context.Context, string) {}
+
+func newApp(t *testing.T) (*App, *store.Memory, *payment.Fake) {
+	t.Helper()
+	st := store.NewMemory()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	lim := ratelimit.NewMemory()
+	fk := payment.NewFake("http://x")
+	cfg := config.Config{Env: "development", PublicURL: "http://x", WebDist: t.TempDir(), InviteDist: t.TempDir(), AppDist: t.TempDir()}
+	files := ResolveFiles(cfg)
+	inv := &invitation.Service{Store: st, Limiter: lim, PhoneKey: make([]byte, 32), Now: time.Now}
+	pay := &payment.Service{Store: st, Gateway: fk, Purge: nopPurge{}, Now: time.Now, Log: log, PublicURL: "http://x", APIURL: "http://x"}
+	a := &App{Cfg: cfg, Log: log, Store: st, Limiter: lim, Sessions: &auth.Sessions{Secret: []byte("k"), Now: time.Now},
+		Inv: inv, Pay: pay, Fake: fk, Cloud: &media.Cloudinary{Now: time.Now}, Purger: nopPurge{}, Now: time.Now, Files: files,
+		Codes: &auth.EmailCode{KV: auth.NewMemKV(), Mailer: mailbox, Secret: []byte("k")}}
+	for _, th := range themes.Defaults {
+		th := th
+		_ = st.UpsertTheme(context.Background(), &th)
+	}
+	return a, st, fk
+}
+
+// client membawa cookie sesi + header CSRF.
+type client struct {
+	h       http.Handler
+	cookies []*http.Cookie
+	csrf    string
+}
+
+func (a *App) as(t *testing.T, st *store.Memory, email, role string) *client {
+	u := &domain.User{Email: email, Role: role}
+	if err := st.CreateUser(context.Background(), u); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	a.Sessions.Issue(w, u.ID)
+	c := &client{h: a.Handler(), cookies: w.Result().Cookies()}
+	for _, k := range c.cookies {
+		if k.Name == auth.CSRFCookie {
+			c.csrf = k.Value
+		}
+	}
+	return c
+}
+
+func (c *client) do(method, path, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	if c != nil {
+		for _, k := range c.cookies {
+			r.AddCookie(k)
+		}
+		r.Header.Set(auth.CSRFHeader, c.csrf)
+	}
+	w := httptest.NewRecorder()
+	c.h.ServeHTTP(w, r)
+	return w
+}
+
+func TestRoles(t *testing.T) {
+	a, st, _ := newApp(t)
+	cust := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	adm := a.as(t, st, "admin@tandang.id", domain.RoleAdmin)
+	sup := a.as(t, st, "owner@tandang.id", domain.RoleSuperadmin)
+
+	if w := cust.do("GET", "/api/v1/admin/orders", ""); w.Code != 403 {
+		t.Fatalf("customer tidak boleh akses admin: %d", w.Code)
+	}
+	if w := adm.do("GET", "/api/v1/admin/orders", ""); w.Code != 200 {
+		t.Fatalf("admin boleh lihat order: %d", w.Code)
+	}
+	if w := adm.do("POST", "/api/v1/admin/orders/TDG-X/refund", `{}`); w.Code != 403 {
+		t.Fatalf("refund khusus superadmin: %d", w.Code)
+	}
+	if w := sup.do("POST", "/api/v1/admin/orders/TDG-X/refund", `{}`); w.Code != 404 {
+		t.Fatalf("superadmin lolos otorisasi (order tidak ada = 404): %d", w.Code)
+	}
+	us, _ := st.ListUsers(context.Background())
+	var custID, supID string
+	for _, u := range us {
+		if u.Role == domain.RoleCustomer {
+			custID = u.ID
+		}
+		if u.Role == domain.RoleSuperadmin {
+			supID = u.ID
+		}
+	}
+	if w := adm.do("PATCH", "/api/v1/admin/users/"+custID+"/role", `{"role":"admin"}`); w.Code != 403 {
+		t.Fatalf("admin tidak boleh mengubah role: %d", w.Code)
+	}
+	if w := sup.do("PATCH", "/api/v1/admin/users/"+custID+"/role", `{"role":"reseller"}`); w.Code != 200 {
+		t.Fatalf("superadmin mengubah role: %d %s", w.Code, w.Body)
+	}
+	if w := sup.do("PATCH", "/api/v1/admin/users/"+supID+"/role", `{"role":"customer"}`); w.Code != 422 {
+		t.Fatalf("superadmin tidak boleh menurunkan diri sendiri: %d", w.Code)
+	}
+	if w := sup.do("PATCH", "/api/v1/admin/users/"+custID+"/role", `{"role":"raja"}`); w.Code != 422 {
+		t.Fatal("role asing harus ditolak")
+	}
+}
+
+func TestCSRFRequired(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	c.csrf = "salah"
+	if w := c.do("POST", "/api/v1/invitations", `{"theme":"botanikal"}`); w.Code != 403 {
+		t.Fatalf("tanpa CSRF valid harus 403: %d", w.Code)
+	}
+}
+
+func TestCustomerCannotEditOthers(t *testing.T) {
+	a, st, _ := newApp(t)
+	c1 := a.as(t, st, "a@contoh.id", domain.RoleCustomer)
+	c2 := a.as(t, st, "b@contoh.id", domain.RoleCustomer)
+	w := c1.do("POST", "/api/v1/invitations", `{"theme":"botanikal"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	if w := c2.do("GET", "/api/v1/invitations/"+inv.ID, ""); w.Code != 403 {
+		t.Fatalf("customer lain harus 403: %d", w.Code)
+	}
+	if w := c2.do("GET", "/api/v1/invitations/"+inv.ID+"/guests", ""); w.Code != 403 {
+		t.Fatalf("daftar tamu orang lain harus 403: %d", w.Code)
+	}
+}
+
+func TestPublicPagePrivacy(t *testing.T) {
+	a, st, _ := newApp(t)
+	ctx := context.Background()
+	inv, _ := a.Inv.CreateFromTheme(ctx, "botanikal", "")
+	g1, _ := a.Inv.AddGuest(ctx, inv, "Bapak Andi Pratama", "0812", "", 2)
+	_, _ = a.Inv.AddGuest(ctx, inv, "Ibu Rahasia", "0813", "", 2)
+	h := a.Handler()
+	get := func(p string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", p, nil))
+		return w
+	}
+	w := get("/" + inv.Slug)
+	body := w.Body.String()
+	if w.Code != 200 || w.Header().Get("X-Robots-Tag") != "noindex, nofollow" || !strings.Contains(w.Header().Get("Cache-Control"), "s-maxage") {
+		t.Fatalf("header salah: %d %v", w.Code, w.Header())
+	}
+	if !strings.Contains(body, `og:title" content="Undangan Pernikahan Raka &amp; Sekar"`) || strings.Contains(body, "Ibu Rahasia") || strings.Contains(body, "Bapak Andi") {
+		t.Fatal("OG harus ada dan data tamu tidak boleh di HTML")
+	}
+	w = get("/" + inv.Slug + "?to=" + g1.Token)
+	if !strings.Contains(w.Body.String(), "Bapak Andi Pratama") || strings.Contains(w.Body.String(), "Ibu Rahasia") || w.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal("token valid: hanya nama tamu itu, tanpa cache publik")
+	}
+	w = get("/" + inv.Slug + "?to=" + url.QueryEscape("Nama Karangan"))
+	if strings.Contains(w.Body.String(), "Nama Karangan") {
+		t.Fatal("?to= bukan token valid tidak boleh menampilkan teks bebas")
+	}
+	_, _ = st.UpdateInvitation(ctx, inv.ID, func(i *domain.Invitation) error { i.Status = domain.StatusExpired; return nil })
+	if w := get("/" + inv.Slug); !strings.Contains(w.Body.String(), "Terima kasih") {
+		t.Fatal("expired harus kartu terima kasih")
+	}
+}
+
+func TestWebhookEndToEnd(t *testing.T) {
+	a, st, fk := newApp(t)
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID, Slug string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature"}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if w.Code != 201 || res.Order.Amount != 249000 {
+		t.Fatalf("order: %d %s", w.Code, w.Body)
+	}
+	cb := "trx_id=" + res.Order.GatewayRef + "&reference_id=" + res.Order.ReferenceID + "&status=berhasil&status_code=1&amount=249000"
+	post := func() int {
+		r := httptest.NewRequest("POST", "/api/v1/webhooks/ipaymu", strings.NewReader(cb))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		a.Handler().ServeHTTP(w, r)
+		return w.Code
+	}
+	if post() != 200 {
+		t.Fatal("webhook harus 200")
+	}
+	got, _ := st.GetInvitation(context.Background(), inv.ID)
+	if got.Status != domain.StatusPendingPayment {
+		t.Fatal("callback tanpa lunas di iPaymu tidak boleh mengaktifkan")
+	}
+	fk.SetStatus(res.Order.GatewayRef, 1)
+	cb = strings.Replace(cb, "status_code=1", "status_code=1&x=2", 1) // retry dengan payload sedikit beda, key sama
+	_ = post()
+	r2 := httptest.NewRequest("GET", "/api/v1/orders/"+res.Order.ReferenceID, nil)
+	_ = r2
+	w = c.do("GET", "/api/v1/orders/"+res.Order.ReferenceID, "")
+	got, _ = st.GetInvitation(context.Background(), inv.ID)
+	if got.Status != domain.StatusActive {
+		t.Fatalf("halaman status/polling harus mengaktifkan setelah lunas: %s %s", got.Status, w.Body)
+	}
+}
+
+func TestThemeRegistryCRUD(t *testing.T) {
+	a, st, _ := newApp(t)
+	adm := a.as(t, st, "admin@tandang.id", domain.RoleAdmin)
+	sup := a.as(t, st, "owner@tandang.id", domain.RoleSuperadmin)
+	cust := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+
+	body := `{"slug":"melati-putih","name":"Melati Putih","collection":"Kertas","tier":"essentials","layout":"botanikal","active":true,"sort":1,
+	  "palettes":[{"key":"putih","label":"Putih","vars":{"--paper":"#FFFFFF","--accent":"#7A5C3E"}}]}`
+	if w := cust.do("POST", "/api/v1/admin/themes", body); w.Code != 403 {
+		t.Fatal("customer tidak boleh menambah tema")
+	}
+	if w := adm.do("POST", "/api/v1/admin/themes", body); w.Code != 201 {
+		t.Fatalf("admin menambah tema: %d %s", w.Code, w.Body)
+	}
+	if w := adm.do("POST", "/api/v1/admin/themes", body); w.Code != 409 {
+		t.Fatal("slug ganda harus 409")
+	}
+	bad := strings.Replace(body, `"#FFFFFF"`, `"red;background:url(x)"`, 1)
+	if w := adm.do("PUT", "/api/v1/admin/themes/melati-putih", bad); w.Code != 422 {
+		t.Fatalf("nilai CSS berbahaya harus ditolak: %d", w.Code)
+	}
+	if w := adm.do("PUT", "/api/v1/admin/themes/melati-putih", strings.Replace(body, `"botanikal"`, `"tidak-ada"`, 1)); w.Code != 422 {
+		t.Fatal("layout yang tidak ada di build harus ditolak")
+	}
+	// Tema baru langsung bisa dipakai customer.
+	w := cust.do("POST", "/api/v1/invitations", `{"theme":"melati-putih"}`)
+	var inv struct{ ID, Slug, Palette string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	if w.Code != 201 || inv.Palette != "putih" {
+		t.Fatalf("buat undangan dari tema baru: %d %s", w.Code, w.Body)
+	}
+	// Halaman publik memakai layout + variabel palet dari registry.
+	pw := httptest.NewRecorder()
+	a.Handler().ServeHTTP(pw, httptest.NewRequest("GET", "/"+inv.Slug, nil))
+	if !strings.Contains(pw.Body.String(), `"vars":{"--accent":"#7A5C3E","--paper":"#FFFFFF"}`) || !strings.Contains(pw.Body.String(), `"theme":"botanikal"`) {
+		t.Fatal("palet registry tidak diterapkan di halaman publik")
+	}
+	// Dipakai undangan: tidak boleh dihapus, hanya dinonaktifkan.
+	if w := adm.do("DELETE", "/api/v1/admin/themes/melati-putih", ""); w.Code != 403 {
+		t.Fatal("hapus tema khusus superadmin")
+	}
+	if w := sup.do("DELETE", "/api/v1/admin/themes/melati-putih", ""); w.Code != 409 {
+		t.Fatalf("tema terpakai harus 409: %d", w.Code)
+	}
+	if w := adm.do("PUT", "/api/v1/admin/themes/melati-putih", strings.Replace(body, `"active":true`, `"active":false`, 1)); w.Code != 200 {
+		t.Fatal("nonaktifkan")
+	}
+	var pub struct{ Themes []domain.Theme }
+	_ = json.Unmarshal(cust.do("GET", "/api/v1/themes", "").Body.Bytes(), &pub)
+	for _, th := range pub.Themes {
+		if th.Slug == "melati-putih" {
+			t.Fatal("tema nonaktif tidak boleh muncul di katalog")
+		}
+	}
+	if w := cust.do("POST", "/api/v1/invitations", `{"theme":"melati-putih"}`); w.Code != 422 {
+		t.Fatal("tema nonaktif tidak bisa dipakai untuk undangan baru")
+	}
+	pw = httptest.NewRecorder()
+	a.Handler().ServeHTTP(pw, httptest.NewRequest("GET", "/"+inv.Slug, nil))
+	if pw.Code != 200 {
+		t.Fatal("undangan lama tetap tampil walau temanya nonaktif")
+	}
+	// Tema yang tidak dipakai bisa dihapus permanen oleh superadmin.
+	_ = adm.do("POST", "/api/v1/admin/themes", strings.Replace(body, "melati-putih", "uji-hapus", 1))
+	if w := sup.do("DELETE", "/api/v1/admin/themes/uji-hapus", ""); w.Code != 200 {
+		t.Fatalf("hapus: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestChangeThemeNoDeadlock(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"botanikal"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	done := make(chan int, 1)
+	go func() {
+		done <- c.do("PATCH", "/api/v1/invitations/"+inv.ID, `{"theme":"mewah","palette":"hijau"}`).Code
+	}()
+	select {
+	case code := <-done:
+		if code != 200 {
+			t.Fatalf("ganti tema: %d", code)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("deadlock saat ganti tema")
+	}
+	if w := c.do("PATCH", "/api/v1/invitations/"+inv.ID, `{"theme":"tidak-ada"}`); w.Code != 422 {
+		t.Fatalf("tema asing: %d", w.Code)
+	}
+}
+
+func TestThemeOrnaments(t *testing.T) {
+	a, st, _ := newApp(t)
+	adm := a.as(t, st, "admin@tandang.id", domain.RoleAdmin)
+	base := `{"slug":"kenanga","name":"Kenanga","collection":"Kertas","tier":"essentials","layout":"botanikal","active":true,
+	  "palettes":[{"key":"utama","label":"Utama","vars":{}}],"ornaments":%s}`
+	ok := `{"cover_main":"https://res.cloudinary.com/demo/image/upload/e_background_removal/e_trim/c_scale,w_640/f_webp/q_auto:good/tandang/ornamen/src/melati"}`
+	if w := adm.do("POST", "/api/v1/admin/themes", fmt.Sprintf(base, ok)); w.Code != 201 {
+		t.Fatalf("ornamen valid: %d %s", w.Code, w.Body)
+	}
+	for _, bad := range []string{
+		`{"cover_main":"https://evil.example.com/x.png"}`,
+		`{"cover_main":"javascript:alert(1)"}`,
+		`{"latar":"https://res.cloudinary.com/demo/image/upload/x.png"}`,
+	} {
+		if w := adm.do("PUT", "/api/v1/admin/themes/kenanga", fmt.Sprintf(base, bad)); w.Code != 422 {
+			t.Fatalf("ornamen %s harus ditolak: %d", bad, w.Code)
+		}
+	}
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kenanga"}`)
+	var inv struct{ Slug string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	pw := httptest.NewRecorder()
+	a.Handler().ServeHTTP(pw, httptest.NewRequest("GET", "/"+inv.Slug, nil))
+	if !strings.Contains(pw.Body.String(), `"ornaments":{"cover_main":"https://res.cloudinary.com/demo/`) || !strings.Contains(pw.Body.String(), `rel="preload" as="image"`) {
+		t.Fatal("ornamen foto harus dikirim ke halaman publik dan di-preload")
+	}
+}

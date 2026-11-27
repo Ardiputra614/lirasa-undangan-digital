@@ -1,0 +1,172 @@
+/* Layout "Mewah" — marmer, hitam & emas, Bodoni, tirai marmer terbelah. */
+.root{--ivory:#F8F4ED;--sand:#E9E3D8;--ink:#111;--muted:#4D4D4D;--gold:#8A6A2F;--gold-l:#E8D29A;--gold-m:#D9BE7E;--black:#0E0E0E;--grey:#C9C3B6;
+  --bodoni:'Bodoni Moda',Didot,'Bodoni 72','Playfair Display',Georgia,serif;--sans:Inter,system-ui,sans-serif;
+  background:var(--ivory);color:var(--ink);font:15px/1.65 var(--sans);min-height:100%;-webkit-font-smoothing:antialiased;position:relative;overflow-x:hidden;
+  --tg-music-bg:var(--black);--tg-music-fg:var(--gold-l)}
+.root *{box-sizing:border-box}
+.root h1,.root h2,.root h3{margin:0;font-weight:400}
+.root p{margin:0}
+.root img{max-width:100%}
+.frame{border:1px solid var(--gold);outline:1px solid var(--gold);outline-offset:-10px}
+
+/* ---------- sampul: tirai marmer ---------- */
+.cover{position:relative;min-height:var(--tg-cover-h,100svh);display:flex;align-items:center;justify-content:center;padding:20px;overflow:hidden}
+.opened .cover{display:none}
+.half{position:absolute;top:0;bottom:0;width:50.5%;background:var(--ivory) var(--marble) center/cover;transition:transform 1.25s cubic-bezier(.7,0,.2,1)}
+.half.l{left:0;background-position:left center;border-right:1px solid var(--gold)}
+.half.r{right:0;background-position:right center;border-left:1px solid var(--gold)}
+.opening .half.l{transform:translateX(-102%)}
+.opening .half.r{transform:translateX(102%)}
+.inner{position:relative;z-index:2;width:min(100%,620px);text-align:center;padding:48px 24px;background:rgba(248,244,237,.74);backdrop-filter:blur(2px);transition:opacity .5s ease,transform .8s ease}
+.opening .inner{opacity:0;transform:scale(.96)}
+.mono{width:88px;height:88px;margin:0 auto 22px;border:1px solid var(--gold);border-radius:50%;display:flex;align-items:center;justify-content:center;font:italic 28px/1 var(--bodoni);color:var(--gold);outline:1px solid var(--gold);outline-offset:5px;animation:glow 4s ease-in-out infinite}
+@keyframes glow{50%{outline-offset:9px}}
+.kicker{font-size:11.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);line-height:2}
+.coverNames{font:400 clamp(44px,12.5vw,88px)/1 var(--bodoni);letter-spacing:-.02em;margin:10px 0 12px}
+.coverNames span,.heroNames span{color:var(--gold);font-style:italic}
+.coverDate{font-size:12px;letter-spacing:.3em;color:var(--muted)}
+.guestbox{border:1px solid var(--gold);padding:14px 18px;background:rgba(255,255,255,.7);margin:22px 0 20px}
+.guestbox small{display:block;font-size:12px;color:var(--muted)}
+.guestbox b{display:block;font:400 22px/1.3 var(--bodoni);margin-top:2px}
+
+/* ---------- elemen bersama ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;background:var(--black);color:var(--gold-l);border:1px solid var(--gold);
+  font:500 13.5px/1 var(--sans);letter-spacing:.08em;cursor:pointer;border-radius:0;transition:background .2s,color .2s}
+.btn:hover{background:#2A2418}
+.btn:disabled{opacity:.6}
+.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
+.ghost:hover{background:var(--ink);color:var(--ivory)}
+.small{min-height:40px;padding:0 16px;font-size:13px}
+.block{width:100%}
+.btn:focus-visible,.ics:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.label{display:flex;align-items:center;gap:16px;margin-bottom:34px}
+.label p{font-size:12px;letter-spacing:.25em;text-transform:uppercase;color:var(--gold);white-space:nowrap}
+.label span{flex:1;height:1px;background:linear-gradient(90deg,var(--gold),transparent)}
+
+/* ---------- isi ---------- */
+.body{display:none}
+.opened .body{display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px;position:relative}
+.sec{padding:84px 0;position:relative}
+.hero{padding:20px 14px;background:var(--ivory) var(--marble) center/cover}
+.box{position:relative;max-width:1180px;margin:0 auto;padding:34px 28px;background:rgba(248,244,237,.55)}
+.flor{position:absolute;top:22px;right:20px;width:clamp(80px,24vw,190px);height:auto;pointer-events:none;opacity:.9;animation:swayF 8s ease-in-out infinite;transform-origin:70% 0}
+@keyframes swayF{50%{transform:rotate(-3deg)}}
+.heroNames{font:400 clamp(56px,17vw,150px)/.95 var(--bodoni);letter-spacing:-.02em;margin-top:18px}
+.bigdate{display:flex;align-items:flex-end;gap:12px;margin-top:28px;font-family:var(--bodoni);line-height:.85}
+.bigdate b{font-weight:400;font-size:clamp(70px,20vw,160px);color:var(--gold)}
+.bigdate div{padding-bottom:10px}
+.bigdate span{display:block;font:500 11.5px/1.7 var(--sans);letter-spacing:.25em;text-transform:uppercase;color:var(--muted)}
+.heroText{margin:34px 0 18px!important;color:var(--muted);max-width:42ch}
+.photoMain{padding:10px;border:1px solid var(--gold);margin-top:40px}
+.photoMainPh{aspect-ratio:16/9;background:var(--sand);justify-content:center;align-items:center;color:var(--muted);font:italic 12px var(--bodoni)}
+.secSalam{padding-bottom:20px}
+.salam{max-width:760px;text-align:center}
+.ayat{margin:0;font:italic clamp(19px,5vw,24px)/1.6 var(--bodoni)}
+.cite{display:block;margin-top:16px;font-style:normal;font-size:12px;letter-spacing:.25em;color:var(--gold);text-transform:uppercase}
+.intro{margin-top:22px!important;color:var(--muted)}
+.couple{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:40px}
+.amp{display:none}
+.person{display:grid;grid-template-columns:auto 1fr;column-gap:22px;align-items:center}
+.person>*:not(.photo){grid-column:2}
+.photo{grid-row:1/span 3;width:120px;height:154px;border-radius:60px 60px 0 0;outline:1px solid var(--gold);outline-offset:6px;background:var(--sand);margin:6px;justify-content:center;align-items:center;text-align:center;color:var(--muted);font:italic 11px var(--bodoni)}
+.short{font:400 42px/1.1 var(--bodoni);align-self:end}
+.full{margin:6px 0 4px!important;font-weight:600;font-size:13.5px}
+.par{color:var(--muted);font-size:13.5px;align-self:start}
+.story{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:26px;counter-reset:s}
+.story li{border-top:1px solid var(--gold);padding-top:18px;counter-increment:s}
+.story li::before{content:counter(s,decimal-leading-zero);display:block;font:400 44px/1 var(--bodoni);color:var(--gold);margin-bottom:10px}
+.story h3{font:400 24px/1.2 var(--bodoni)}
+.when{order:2;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.story li{display:flex;flex-direction:column}
+.story li h3{order:1}
+.story li p:last-child{order:3;margin-top:6px;color:var(--muted)}
+.secEvents{background:var(--black);color:var(--ivory)}
+.secEvents::after{content:"";position:absolute;top:-10px;right:4%;width:130px;height:150px;background:var(--img-sepatu) center/contain no-repeat;opacity:.85;pointer-events:none}
+.secEvents .label p{color:var(--gold-m)}
+.secEvents .label span{background:linear-gradient(90deg,var(--gold-m),transparent)}
+.evGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;position:relative;z-index:1}
+.ev{border:1px solid #8F7440;outline:1px solid #3A3020;outline-offset:-8px;padding:34px 26px;background:rgba(14,14,14,.86)}
+.ev h3{font:400 34px/1.1 var(--bodoni);color:var(--gold-l)}
+.day{margin-top:14px!important;font-size:14px;color:var(--grey)}
+.time{margin:0 0 18px!important;font:400 26px/1.2 var(--bodoni)}
+.place{font-weight:600}
+.addr{margin:0 0 20px!important;font-size:14px;color:var(--grey)}
+.acts{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.ev .btn{min-width:150px;padding:0 18px;min-height:44px}
+.secEvents .ghost{color:var(--gold-l);border-color:var(--gold-m)}
+.secEvents .ghost:hover{background:var(--gold-m);color:var(--black)}
+.cdRow{margin-top:40px;border-top:1px solid #3A3020;padding-top:28px}
+.cd{display:flex;gap:clamp(14px,5vw,44px)}
+.cd div{text-align:center}
+.cd b{display:block;font:400 clamp(36px,10vw,56px)/1 var(--bodoni);color:var(--gold-l)}
+.cd span{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--grey)}
+.cdDone{margin-top:34px!important;font:italic 24px var(--bodoni);color:var(--gold-l)}
+.ics{background:none;border:0;color:var(--gold-m);text-decoration:underline;font:inherit;font-size:13.5px;cursor:pointer;min-height:44px;padding:0;margin-top:14px}
+.note,.credit{color:var(--muted);font:italic 16px var(--bodoni);margin-bottom:20px!important}
+.credit{margin:16px 0 0!important;font-size:14px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px}
+.gph,.art{aspect-ratio:3/4;outline:1px solid var(--gold);outline-offset:-8px;background:var(--sand);justify-content:center;align-items:center;text-align:center;color:var(--muted);font:italic 12px var(--bodoni)}
+.art{background:var(--black);display:flex}
+.art img{width:62%;height:auto}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.acc{border-top:1px solid var(--gold);padding:6px 0}
+.acc summary{font:400 22px/1.2 var(--bodoni);min-height:50px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary::after{content:"+";font:300 22px var(--sans);color:var(--gold)}
+.acc[open] summary::after{content:"−"}
+.accBody{padding:0 0 16px;color:var(--muted)}
+.accBody ul{margin:0;padding-left:18px}
+.swatches{display:flex;gap:10px;margin-top:12px}
+.swatches span{width:30px;height:30px;border-radius:50%;outline:1px solid var(--gold);outline-offset:3px}
+.secRsvp{background:var(--ivory) var(--marble) center/cover}
+.rsvp{display:flex;flex-wrap:wrap;gap:24px}
+.rsvp>*{flex:1 1 320px}
+.form{display:flex;flex-direction:column;gap:18px;background:rgba(255,255,255,.8);border:1px solid var(--gold);padding:28px 22px}
+.form::before{content:"Akankah Anda hadir?";font:400 30px/1.15 var(--bodoni);margin-bottom:4px}
+.lbl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;padding:0}
+.fs{border:0;margin:0;padding:0;min-width:0}
+.form input,.form select,.form textarea{font:inherit;font-weight:400;min-height:46px;padding:8px 2px;border:0;border-bottom:1px solid var(--gold);background:transparent;color:var(--ink);border-radius:0;width:100%}
+.form input:focus,.form select:focus,.form textarea:focus{outline:none;border-bottom-width:2px}
+.choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.choice{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--gold);cursor:pointer;font-weight:400;background:#fff;font-size:13.5px}
+.choice input{accent-color:var(--gold);width:auto!important;min-height:0!important;margin:0;border:0}
+.on{background:var(--black);color:var(--gold-l)}
+.deadline{font-size:13px;color:var(--muted)}
+.done{color:var(--gold);font-weight:500}
+.wishbox{background:var(--black);color:var(--ivory);border:1px solid var(--gold);padding:28px 22px}
+.wishbox::before{content:"Ucapan & Doa";display:block;font-size:11.5px;letter-spacing:.25em;text-transform:uppercase;color:var(--gold-m);margin-bottom:10px}
+.wishTitle{font:400 30px/1.15 var(--bodoni);color:var(--gold-l);margin-bottom:12px!important}
+.wishTitle{font-size:0}
+.wishTitle::after{content:"Dari orang-orang tersayang";font-size:30px}
+.wishbox .par{color:var(--grey)}
+.wishes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;max-height:420px;overflow:auto}
+.wishes li{padding:14px 16px;border:1px solid #3A3020;background:#161410}
+.wishName{font-weight:600;font-size:14px;color:var(--gold-l);margin-bottom:4px!important}
+.wishName small{font-weight:400;color:var(--grey)}
+.wishText{font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+.giftIntro{color:var(--muted);max-width:640px}
+.accts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:22px}
+.acct{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px;background:var(--black);color:var(--ivory);border:1px solid var(--gold)}
+.bank{font-size:12.5px;color:var(--gold-m)}
+.num{font:400 23px/1.25 var(--bodoni);margin-top:2px!important}
+.acct .ghost{color:var(--gold-l);border-color:var(--gold-m);flex:0 0 auto}
+.safe{margin-top:18px!important;font-size:13px;color:var(--muted)}
+.closing{text-align:center;padding:170px 22px 40px;background:var(--black);color:var(--ivory);position:relative;overflow:hidden}
+.closing::before,.closing::after{content:"";position:absolute;width:90px;height:130px;background:var(--img-mawar) center/contain no-repeat;opacity:.5;pointer-events:none}
+.closing::before{top:22px;left:50%;translate:-50% 0;opacity:.75}
+.closing::after{display:none}
+.closingBox{max-width:560px;margin:0 auto;position:relative;z-index:1}
+.closeFlor{display:none}
+.closingBox .par{color:var(--grey);max-width:44ch;margin:0 auto!important}
+.closingNames{font:400 clamp(42px,12vw,92px)/1.05 var(--bodoni);margin-top:30px!important;background:linear-gradient(100deg,#8F6B2B 0%,#C9A45C 35%,#FFF1C4 50%,#C9A45C 65%,#8F6B2B 100%);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:-200% 0}}
+.closingDate{margin-top:12px!important;font-size:12px;letter-spacing:.3em;color:var(--grey)}
+.foot{margin-top:60px!important;font-size:12.5px;color:#8C877C}
+.foot a{color:inherit}
+@media (prefers-reduced-motion:reduce){.half,.inner{transition:none}.mono,.flor,.closingNames{animation:none}}
+
+/* Ciri Mewah: bingkai emas ganda dan tanda kutip Bodoni. */
+.wishes{max-height:none;gap:18px}
+.wishes li{position:relative;padding:22px 18px 16px;outline:1px solid #6A5626;outline-offset:-6px}
+.wishes li::before{content:"\201C";position:absolute;top:2px;right:16px;font:400 54px/1 var(--bodoni);color:var(--gold-m);opacity:.55}

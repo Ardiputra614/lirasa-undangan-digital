@@ -1,0 +1,14 @@
+.env
+node_modules/
+dist/
+apps/web/.prerender.mjs
+packages/themes/src/layouts.gen.ts
+server/bin/
+*.log
+.DS_Store
+server/web/files/*
+!server/web/files/.keep
+/undangan-niskala
+/undangan-niskala.exe
+server/web/files/.built
+/dist-vps/

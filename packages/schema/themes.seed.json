@@ -1,0 +1,119 @@
+[
+  {
+    "slug": "botanikal",
+    "name": "Botanikal",
+    "collection": "Klasik",
+    "tier": "hemat",
+    "layout": "botanikal",
+    "description": "Krem dan hijau sage, bunga cat air di sudut, kelopak berjatuhan di sampul.",
+    "palettes": [
+      {
+        "key": "sage",
+        "label": "Sage",
+        "vars": {}
+      },
+      {
+        "key": "dusty-blue",
+        "label": "Biru Debu",
+        "vars": {
+          "--bg": "#F1F3F4",
+          "--card": "#FAFBFB",
+          "--gold": "#A07D3B",
+          "--ink": "#28323A",
+          "--leaf": "#DFE7EC",
+          "--line": "#D3DADF",
+          "--muted": "#4E5A63",
+          "--sage": "#4F6B80",
+          "--sage-d": "#3A5163"
+        }
+      },
+      {
+        "key": "terakota",
+        "label": "Terakota",
+        "vars": {
+          "--bg": "#F7EFE6",
+          "--card": "#FCF7F1",
+          "--gold": "#8F6B2B",
+          "--ink": "#3A2A22",
+          "--leaf": "#F0E0D2",
+          "--line": "#E3D2C1",
+          "--muted": "#5E4B40",
+          "--sage": "#A0583B",
+          "--sage-d": "#7F4329"
+        }
+      }
+    ],
+    "default_palette": "sage",
+    "active": true,
+    "sort": 1,
+    "updated_at": "0001-01-01T00:00:00Z"
+  },
+  {
+    "slug": "mewah",
+    "name": "Mewah",
+    "collection": "Klasik",
+    "tier": "essentials",
+    "layout": "mewah",
+    "description": "Marmer putih, hitam dan emas, huruf Bodoni, tirai marmer yang terbelah.",
+    "palettes": [
+      {
+        "key": "emas",
+        "label": "Hitam Emas",
+        "vars": {}
+      },
+      {
+        "key": "hijau",
+        "label": "Zamrud",
+        "vars": {
+          "--black": "#0E2A22",
+          "--gold": "#8A6A2F",
+          "--gold-l": "#E8D29A",
+          "--gold-m": "#D9BE7E"
+        }
+      }
+    ],
+    "default_palette": "emas",
+    "active": true,
+    "sort": 2,
+    "updated_at": "0001-01-01T00:00:00Z"
+  },
+  {
+    "slug": "kawung-emas",
+    "name": "Kawung Emas",
+    "collection": "Klasik",
+    "tier": "signature",
+    "layout": "pawiwahan",
+    "description": "Biru tua dan emas, motif kawung, gunungan yang membuka panggung, sudut ukir emas.",
+    "palettes": [
+      {
+        "key": "navy",
+        "label": "Navy Emas",
+        "vars": {}
+      },
+      {
+        "key": "marun",
+        "label": "Marun Emas",
+        "vars": {
+          "--line": "#6A3A44",
+          "--navy": "#33121A",
+          "--navy2": "#3F1820",
+          "--navy3": "#4D202A"
+        }
+      },
+      {
+        "key": "zamrud",
+        "label": "Zamrud Emas",
+        "vars": {
+          "--line": "#3A5E54",
+          "--navy": "#0F2A24",
+          "--navy2": "#13342C",
+          "--navy3": "#1C4237"
+        }
+      }
+    ],
+    "default_palette": "navy",
+    "active": true,
+    "sort": 3,
+    "updated_at": "0001-01-01T00:00:00Z"
+  }
+]

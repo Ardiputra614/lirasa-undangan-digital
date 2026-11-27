@@ -1,0 +1,18 @@
+# Database memakai Neon PostgreSQL (serverless, managed) — tidak ada container Postgres di sini.
+# Untuk dev lokal tanpa internet, isi DATABASE_URL kosong: server memakai store memori.
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis:/data"]
+  api:
+    build: { context: ., dockerfile: server/Dockerfile }
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports: ["8080:8080"]
+    depends_on: [redis]
+    profiles: ["full"]
+volumes:
+  redis: {}

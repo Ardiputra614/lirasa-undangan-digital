@@ -1,0 +1,28 @@
+<!-- @dsCard group="Undangan" height=360 -->
+<!doctype html>
+<html lang="id">
+<head><meta charset="utf-8"><title>Kartu RSVP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono&family=Instrument+Serif&display=swap"></head>
+<body>
+<div class="tg-stack">
+  <form class="tg-card" onsubmit="return false">
+    <span class="tg-label">Kehadiran</span>
+    <div class="tg-choice">
+      <button type="button" class="tg-chip" aria-pressed="true">Hadir</button>
+      <button type="button" class="tg-chip" aria-pressed="false">Tidak hadir</button>
+      <button type="button" class="tg-chip" aria-pressed="false">Masih ragu</button>
+    </div>
+    <label class="tg-label" for="pax">Jumlah orang (maks. 2)</label>
+    <input class="tg-input" id="pax" type="number" value="2" min="1" max="2">
+    <label class="tg-label" for="msg">Ucapan</label>
+    <input class="tg-input" id="msg" type="text" placeholder="Selamat menempuh hidup baru">
+    <button class="tg-btn tg-btn-primary" type="submit">Kirim konfirmasi</button>
+  </form>
+  <div class="tg-row" style="padding-left:0">
+    <span class="tg-badge tg-badge-hadir">Hadir · 2</span>
+    <span class="tg-badge tg-badge-tidak">Tidak hadir</span>
+    <span class="tg-badge tg-badge-ragu">Masih ragu</span>
+  </div>
+</div>
+</body>
+</html>

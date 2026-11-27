@@ -1,0 +1,460 @@
+package payment
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"undangan-niskala/server/internal/domain"
+	"undangan-niskala/server/internal/invitation"
+	"undangan-niskala/server/internal/store"
+)
+
+// Notifier mengirim invoice/pengingat lewat email & WhatsApp. Implementasi dev hanya mencatat log.
+type Notifier interface {
+	Invoice(ctx context.Context, o *domain.Order, inv *domain.Invitation)
+	Reminder(ctx context.Context, inv *domain.Invitation, daysLeft int)
+}
+
+// Purger membersihkan cache CDN per slug (Cloudflare) setelah status/konten berubah.
+type Purger interface {
+	PurgeSlug(ctx context.Context, slug string)
+}
+
+type MediaDeleter interface {
+	DeleteFolder(ctx context.Context, invitationID string) error
+}
+
+type Service struct {
+	Store     store.Store
+	Gateway   Gateway
+	Notify    Notifier
+	Purge     Purger
+	Media     MediaDeleter
+	PublicURL string // https://tandang.id
+	APIURL    string // https://api.tandang.id
+	Now       func() time.Time
+	Log       *slog.Logger
+
+	locks sync.Map // reference_id -> *sync.Mutex (di produksi: SELECT ... FOR UPDATE di Postgres)
+}
+
+var (
+	ErrAmountMismatch = errors.New("nominal tidak cocok")
+	ErrRefMismatch    = errors.New("reference_id tidak cocok")
+	ErrNotPaid        = errors.New("transaksi belum lunas")
+	ErrOrderClosed    = errors.New("order sudah tidak pending")
+	ErrRefundDenied   = errors.New("refund tidak memenuhi syarat")
+	ErrBadPackage     = errors.New("paket tidak valid")
+)
+
+func (s *Service) lock(ref string) func() {
+	m, _ := s.locks.LoadOrStore(ref, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+func newRef(now time.Time) string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	return fmt.Sprintf("TDG-%s-%X", now.Format("060102"), b)
+}
+
+type CheckoutInput struct {
+	InvitationID string
+	UserID       string
+	Package      domain.Package
+	PromoCode    string
+	Kind         string // "" = otomatis (new/upgrade), atau "extend"
+	BuyerName    string
+	BuyerEmail   string
+	BuyerPhone   string
+}
+
+// Checkout membuat order dengan harga terkunci lalu meminta URL pembayaran ke iPaymu.
+func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, error) {
+	now := s.Now()
+	inv, err := s.Store.GetInvitation(ctx, in.InvitationID)
+	if err != nil {
+		return nil, err
+	}
+	kind := in.Kind
+	var price int
+	pkg := in.Package
+	switch {
+	case kind == "extend":
+		if inv.Status != domain.StatusActive && inv.Status != domain.StatusExpired {
+			return nil, domain.ErrInvalidTransition
+		}
+		price, pkg = domain.ExtendPrice, inv.Package
+	case inv.Status == domain.StatusActive:
+		kind = "upgrade"
+		if price, err = domain.UpgradePrice(inv.Package, pkg); err != nil {
+			return nil, err
+		}
+	case inv.Status == domain.StatusDraft || inv.Status == domain.StatusPendingPayment:
+		kind = "new"
+		if !pkg.Sellable() {
+			return nil, ErrBadPackage
+		}
+		price = domain.Packages[pkg].Price
+	default:
+		return nil, domain.ErrInvalidTransition
+	}
+	// Tolak sebelum bayar bila daftar tamu atau isi undangan melebihi batas paket.
+	if kind != "extend" {
+		if q := domain.Packages[pkg].GuestQuota; q > 0 {
+			gs, err := s.Store.ListGuests(ctx, inv.ID)
+			if err != nil {
+				return nil, err
+			}
+			if len(gs) > q {
+				return nil, fmt.Errorf("%w: paket ini maksimal %d nama tamu, daftar Anda %d", invitation.ErrFeature, q, len(gs))
+			}
+		}
+		if _, err := invitation.ValidateContent(inv.Content, pkg); err != nil {
+			return nil, err
+		}
+	}
+
+	discount := 0
+	if in.PromoCode != "" {
+		p, err := s.Store.GetPromo(ctx, in.PromoCode)
+		if err != nil {
+			return nil, domain.ErrPromoInvalid
+		}
+		if discount, err = p.Discount(price, now); err != nil {
+			return nil, err
+		}
+	}
+
+	o := &domain.Order{
+		ReferenceID:  newRef(now),
+		InvitationID: inv.ID,
+		UserID:       in.UserID,
+		Package:      pkg,
+		Kind:         kind,
+		Amount:       price,
+		Discount:     discount,
+		PromoCode:    strings.ToUpper(in.PromoCode),
+		Status:       domain.OrderPending,
+		ExpiresAt:    now.Add(domain.OrderTTL),
+	}
+	if err := s.Store.CreateOrder(ctx, o); err != nil {
+		return nil, err
+	}
+	if kind == "new" {
+		if _, err := s.Store.UpdateInvitation(ctx, inv.ID, func(i *domain.Invitation) error {
+			st, err := domain.Next(i.Status, domain.TrCheckout)
+			i.Status = st
+			return err
+		}); err != nil {
+			return nil, err
+		}
+	}
+
+	payable := o.Amount - o.Discount
+	if payable == 0 { // promo 100%: tidak perlu gateway, tapi tetap lewat jalur markPaid yang sama
+		return s.markPaid(ctx, o.ReferenceID, "FREE-"+o.ReferenceID, now)
+	}
+	res, err := s.Gateway.CreateRedirect(ctx, RedirectRequest{
+		ReferenceID:  o.ReferenceID,
+		Product:      fmt.Sprintf("Niskala %s (%s)", domain.Packages[o.Package].Name, kind),
+		Amount:       payable,
+		BuyerName:    in.BuyerName,
+		BuyerEmail:   in.BuyerEmail,
+		BuyerPhone:   in.BuyerPhone,
+		ReturnURL:    fmt.Sprintf("%s/app/#/bayar/%s", s.PublicURL, o.ReferenceID),
+		CancelURL:    fmt.Sprintf("%s/app/#/bayar/%s?batal=1", s.PublicURL, o.ReferenceID),
+		NotifyURL:    s.APIURL + "/api/v1/webhooks/ipaymu",
+		ExpiredHours: 24,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("gagal membuat tagihan: %w", err)
+	}
+	return s.Store.UpdateOrder(ctx, o.ReferenceID, func(x *domain.Order) error {
+		x.GatewayRef, x.PaymentURL = res.SessionID, res.URL
+		return nil
+	})
+}
+
+// HandleCallback dipanggil dari POST /webhooks/ipaymu. Isi callback disimpan apa adanya
+// ke payment_events, lalu status SELALU dicek ulang ke iPaymu sebelum order ditandai paid.
+func (s *Service) HandleCallback(ctx context.Context, cb *Callback, raw []byte) error {
+	key := "ipaymu:" + cb.TrxID + ":" + cb.StatusCode
+	inserted, err := s.Store.InsertPaymentEvent(ctx, &domain.PaymentEvent{
+		OrderRef: cb.ReferenceID, IdempotencyKey: key, Payload: json.RawMessage(safeJSON(raw)),
+	})
+	if err != nil {
+		return err
+	}
+	if !inserted {
+		s.Log.Info("callback duplikat diabaikan", "key", key)
+		return nil
+	}
+	_, err = s.Verify(ctx, cb.ReferenceID, cb.TrxID)
+	note := "ok"
+	if err != nil {
+		note = err.Error()
+	}
+	_ = s.Store.UpdatePaymentEvent(ctx, key, err == nil, note)
+	if errors.Is(err, ErrNotPaid) || errors.Is(err, ErrOrderClosed) {
+		return nil // bukan error untuk iPaymu; cukup tercatat
+	}
+	return err
+}
+
+func safeJSON(raw []byte) []byte {
+	if json.Valid(raw) {
+		return raw
+	}
+	b, _ := json.Marshal(string(raw))
+	return b
+}
+
+// Verify mengecek transaksi ke iPaymu dan mencocokkan reference_id + nominal sebelum mengubah status.
+func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order, error) {
+	unlock := s.lock(ref)
+	defer unlock()
+
+	o, err := s.Store.GetOrderByRef(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if o.Status != domain.OrderPending {
+		return o, ErrOrderClosed
+	}
+	if trxID == "" {
+		trxID = o.GatewayRef
+	}
+	trx, err := s.Gateway.CheckTransaction(ctx, trxID)
+	if err != nil {
+		return nil, err
+	}
+	if trx.ReferenceID != o.ReferenceID {
+		return nil, ErrRefMismatch
+	}
+	if trx.Amount != o.Amount-o.Discount {
+		return nil, fmt.Errorf("%w: tagihan %d, iPaymu %d", ErrAmountMismatch, o.Amount-o.Discount, trx.Amount)
+	}
+	if trx.IsExpired() {
+		return s.expireOrder(ctx, o)
+	}
+	if !trx.IsPaid() {
+		return o, ErrNotPaid
+	}
+	paidAt := trx.PaidAt
+	if paidAt.IsZero() {
+		paidAt = s.Now()
+	}
+	return s.markPaid(ctx, ref, trx.TransactionID, paidAt)
+}
+
+func (s *Service) markPaid(ctx context.Context, ref, gatewayRef string, paidAt time.Time) (*domain.Order, error) {
+	o, err := s.Store.UpdateOrder(ctx, ref, func(x *domain.Order) error {
+		if x.Status != domain.OrderPending {
+			return ErrOrderClosed
+		}
+		x.Status, x.PaidAt = domain.OrderPaid, &paidAt
+		if !strings.HasPrefix(gatewayRef, "FREE-") || x.GatewayRef == "" {
+			x.GatewayRef = gatewayRef
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if o.PromoCode != "" {
+		if err := s.Store.ConsumePromo(ctx, o.PromoCode); err != nil {
+			s.Log.Warn("kuota promo habis saat pelunasan", "ref", ref, "code", o.PromoCode)
+		}
+	}
+	inv, err := s.Store.UpdateInvitation(ctx, o.InvitationID, func(i *domain.Invitation) error {
+		trig := domain.TrPaymentVerified
+		switch o.Kind {
+		case "upgrade":
+			trig = domain.TrUpgradePaid
+		case "extend":
+			trig = domain.TrExtendPaid
+		}
+		st, err := domain.Next(i.Status, trig)
+		if err != nil {
+			return err
+		}
+		i.Status = st
+		if i.FirstPaidAt == nil {
+			i.FirstPaidAt = &paidAt
+		}
+		switch o.Kind {
+		case "extend":
+			base := paidAt
+			if i.ExpiresAt != nil && i.ExpiresAt.After(base) {
+				base = *i.ExpiresAt
+			}
+			t := base.AddDate(0, domain.ExtendMonths, 0)
+			i.ExpiresAt = &t
+		default:
+			i.Package = o.Package
+			i.Extend(domain.ExpiresAt(o.Package, *i.FirstPaidAt, i.Content))
+		}
+		i.Settings.ShowBranding = i.Package == domain.PkgHemat || i.Package == domain.PkgEsensial || i.Package == domain.PkgCoba
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: "ipaymu", Action: "order.paid", Target: ref,
+		Diff: fmt.Sprintf(`{"package":%q,"amount":%d,"invitation_status":%q}`, o.Package, o.Amount-o.Discount, inv.Status)})
+	if s.Purge != nil {
+		s.Purge.PurgeSlug(ctx, inv.Slug)
+	}
+	if s.Notify != nil {
+		s.Notify.Invoice(ctx, o, inv)
+	}
+	return o, nil
+}
+
+func (s *Service) expireOrder(ctx context.Context, o *domain.Order) (*domain.Order, error) {
+	o, err := s.Store.UpdateOrder(ctx, o.ReferenceID, func(x *domain.Order) error {
+		if x.Status != domain.OrderPending {
+			return ErrOrderClosed
+		}
+		x.Status = domain.OrderExpired
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if o.Kind == "new" {
+		_, _ = s.Store.UpdateInvitation(ctx, o.InvitationID, func(i *domain.Invitation) error {
+			if i.Status == domain.StatusPendingPayment {
+				i.Status, _ = domain.Next(i.Status, domain.TrBillExpired)
+			}
+			return nil
+		})
+	}
+	return o, nil
+}
+
+// PollPending: cadangan bila callback terlambat. Cek setiap 30 detik sampai 30 menit (US-05).
+func (s *Service) PollPending(ctx context.Context) {
+	orders, _ := s.Store.ListOrders(ctx, domain.OrderPending)
+	now := s.Now()
+	for _, o := range orders {
+		if o.GatewayRef == "" || now.Sub(o.CreatedAt) > 30*time.Minute {
+			continue
+		}
+		if _, err := s.Verify(ctx, o.ReferenceID, ""); err != nil && !errors.Is(err, ErrNotPaid) {
+			s.Log.Debug("polling", "ref", o.ReferenceID, "err", err)
+		}
+	}
+}
+
+// ExpireBills: tagihan pending lebih dari 24 jam dikedaluwarsakan, undangan kembali ke draft.
+func (s *Service) ExpireBills(ctx context.Context) int {
+	orders, _ := s.Store.ListOrders(ctx, domain.OrderPending)
+	now, n := s.Now(), 0
+	for _, o := range orders {
+		if now.After(o.ExpiresAt) {
+			unlock := s.lock(o.ReferenceID)
+			if _, err := s.expireOrder(ctx, &o); err == nil {
+				n++
+			}
+			unlock()
+		}
+	}
+	return n
+}
+
+// Lifecycle: pengingat H-14/H-3, active -> expired, expired + 90 hari -> hapus data & aset.
+func (s *Service) Lifecycle(ctx context.Context) (reminded, expired, purged int) {
+	invs, _ := s.Store.ListInvitations(ctx, "")
+	now := s.Now()
+	for _, inv := range invs {
+		if inv.ExpiresAt == nil {
+			continue
+		}
+		left := inv.ExpiresAt.Sub(now)
+		switch inv.Status {
+		case domain.StatusActive:
+			if left <= 0 {
+				if _, err := s.Store.UpdateInvitation(ctx, inv.ID, func(i *domain.Invitation) error {
+					st, err := domain.Next(i.Status, domain.TrTermEnded)
+					i.Status = st
+					return err
+				}); err == nil {
+					expired++
+					if s.Purge != nil {
+						s.Purge.PurgeSlug(ctx, inv.Slug)
+					}
+				}
+				continue
+			}
+			days := int(left.Hours()/24) + 1
+			if (days == 14 || days == 3) && s.Notify != nil {
+				// Idempoten per hari: di produksi disimpan di Redis (SETNX reminder:{id}:{days}).
+				s.Notify.Reminder(ctx, &inv, days)
+				reminded++
+			}
+		case domain.StatusExpired:
+			if now.Sub(*inv.ExpiresAt) > domain.DataRetentionAfter {
+				if s.Media != nil {
+					if err := s.Media.DeleteFolder(ctx, inv.ID); err != nil {
+						s.Log.Error("hapus aset cloudinary", "inv", inv.ID, "err", err)
+						continue
+					}
+				}
+				_ = s.Store.DeleteInvitationData(ctx, inv.ID)
+				_, _ = s.Store.UpdateInvitation(ctx, inv.ID, func(i *domain.Invitation) error {
+					st, err := domain.Next(i.Status, domain.TrPurge)
+					i.Status = st
+					return err
+				})
+				purged++
+			}
+		}
+	}
+	return
+}
+
+// Refund manual oleh admin. Penuh dalam 7 hari bila undangan belum dibuka > 20 tamu unik (PRD 4.3 poin 6).
+func (s *Service) Refund(ctx context.Context, ref, actor string, force bool) (*domain.Order, error) {
+	unlock := s.lock(ref)
+	defer unlock()
+	o, err := s.Store.GetOrderByRef(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	if o.Status != domain.OrderPaid || o.PaidAt == nil {
+		return nil, ErrRefundDenied
+	}
+	opened, _ := s.Store.CountOpenedGuests(ctx, o.InvitationID)
+	if !force && (s.Now().Sub(*o.PaidAt) > domain.RefundWindow || opened > domain.RefundMaxOpens) {
+		return nil, fmt.Errorf("%w: %d tamu sudah membuka, dibayar %s", ErrRefundDenied, opened, o.PaidAt.Format("2 Jan 2006"))
+	}
+	o, err = s.Store.UpdateOrder(ctx, ref, func(x *domain.Order) error {
+		t := s.Now()
+		x.Status, x.RefundedAt = domain.OrderRefunded, &t
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if o.Kind == "new" {
+		_, _ = s.Store.UpdateInvitation(ctx, o.InvitationID, func(i *domain.Invitation) error {
+			i.Status, i.Package, i.ExpiresAt = domain.StatusDraft, domain.PkgCoba, nil
+			return nil
+		})
+	}
+	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: actor, Action: "order.refund", Target: ref,
+		Diff: `{"amount":` + strconv.Itoa(o.Amount-o.Discount) + `,"force":` + strconv.FormatBool(force) + `}`})
+	return o, nil
+}

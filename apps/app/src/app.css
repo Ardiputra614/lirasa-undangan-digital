@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Dashboard: design system netral (satu font sans, abu-abu hangat, satu aksen) agar tema undangan tetap jadi bintangnya. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Plus Jakarta Sans", system-ui, sans-serif; /* label kecil: sans, bukan monospace */
+  --font-display: "Cormorant Garamond", Cormorant, Georgia, serif;
+  --color-paper: #F4EFE6;
+  --color-raised: #FBF8F2;
+  --color-ink: #1D1B18;
+  --color-muted: #5E574D;
+  --color-line: #D9D0C1;
+  --color-accent: #A8462A;
+  --color-accent-soft: #EFDCD1;
+  --color-sage: #5C6B4E;
+  --color-danger: #9B2C2C;
+  --color-brass: #B08D57;
+  --radius-md: 6px;
+}
+
+@layer base {
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .55; }
+}

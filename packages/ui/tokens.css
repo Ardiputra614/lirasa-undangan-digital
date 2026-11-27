@@ -1,0 +1,65 @@
+/* Dibuat otomatis oleh scripts/tokens.mjs dari design-system/tokens.json. Jangan edit manual. */
+:root, [data-tone="kertas"] {
+  --paper: #F4EFE6;
+  --paper-raised: #FBF8F2;
+  --ink: #1D1B18;
+  --ink-muted: #5E574D;
+  --line: #D9D0C1;
+  --terracotta: #A8462A;
+  --on-terracotta: #FBF8F2;
+  --terracotta-soft: #EFDCD1;
+  --brass: #B08D57;
+  --sage: #5C6B4E;
+  --danger: #9B2C2C;
+  --focus: #A8462A;
+  --font-display: "Cormorant Garamond", "Crimson Text", Cardo, Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+  --type-name-hero: 400 72px/0.95 var(--font-display);
+  --type-display-lg: 400 48px/52px var(--font-display);
+  --type-display-md: 400 32px/38px var(--font-display);
+  --type-body: 400 16px/26px var(--font-sans);
+  --type-body-sm: 400 14px/22px var(--font-sans);
+  --type-label: 600 12px/16px var(--font-sans);
+  --type-section-number: 400 12px/16px var(--font-mono);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-none: 0px;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-pill: 999px;
+}
+[data-tone="malam"] {
+  --paper: #171512;
+  --paper-raised: #211E1A;
+  --ink: #EFE8DC;
+  --ink-muted: #A79E90;
+  --line: #36312A;
+  --terracotta: #D9785A;
+  --on-terracotta: #171512;
+  --terracotta-soft: #2E1E18;
+  --brass: #C9A96E;
+  --sage: #9DAE8A;
+  --danger: #E07A6E;
+  --focus: #D9785A;
+}
+@media (prefers-color-scheme: dark) { [data-tone="auto"] {
+  --paper: #171512;
+  --paper-raised: #211E1A;
+  --ink: #EFE8DC;
+  --ink-muted: #A79E90;
+  --line: #36312A;
+  --terracotta: #D9785A;
+  --on-terracotta: #171512;
+  --terracotta-soft: #2E1E18;
+  --brass: #C9A96E;
+  --sage: #9DAE8A;
+  --danger: #E07A6E;
+  --focus: #D9785A;
+} }

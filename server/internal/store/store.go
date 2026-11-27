@@ -1,0 +1,84 @@
+// Package store mendefinisikan akses data. Implementasi produksi ada di postgres.go
+// (pgx + Neon, build tag "pgx"); Memory dipakai untuk dev lokal dan test.
+package store
+
+import (
+	"context"
+	"errors"
+
+	"undangan-niskala/server/internal/domain"
+)
+
+var (
+	ErrNotFound = errors.New("tidak ditemukan")
+	ErrConflict = errors.New("sudah ada")
+)
+
+type Store interface {
+	// Users
+	CreateUser(ctx context.Context, u *domain.User) error
+	GetUser(ctx context.Context, id string) (*domain.User, error)
+	FindUser(ctx context.Context, email, phone string) (*domain.User, error)
+	ListUsers(ctx context.Context) ([]domain.User, error)
+	SetUserRole(ctx context.Context, id, role string) error
+	SetUserPassword(ctx context.Context, id, hash string) error
+	SetEmailVerified(ctx context.Context, id string) error
+
+	// Registry tema
+	ListThemes(ctx context.Context, includeInactive bool) ([]domain.Theme, error)
+	GetTheme(ctx context.Context, slug string) (*domain.Theme, error)
+	UpsertTheme(ctx context.Context, t *domain.Theme) error
+	DeleteTheme(ctx context.Context, slug string) error
+	CountInvitationsByTheme(ctx context.Context, slug string) (int, error)
+
+	// Invitations
+	CreateInvitation(ctx context.Context, inv *domain.Invitation) error
+	GetInvitation(ctx context.Context, id string) (*domain.Invitation, error)
+	GetInvitationBySlug(ctx context.Context, slug string) (*domain.Invitation, error)
+	// UpdateInvitation membaca baris dengan kunci (SELECT ... FOR UPDATE), memanggil fn, lalu menyimpan.
+	UpdateInvitation(ctx context.Context, id string, fn func(*domain.Invitation) error) (*domain.Invitation, error)
+	ListInvitations(ctx context.Context, userID string) ([]domain.Invitation, error) // userID "" = semua
+	DeleteInvitationData(ctx context.Context, id string) error
+
+	// Guests
+	CreateGuest(ctx context.Context, g *domain.Guest) error
+	ListGuests(ctx context.Context, invitationID string) ([]domain.Guest, error)
+	GetGuestByToken(ctx context.Context, invitationID, token string) (*domain.Guest, error)
+	MarkGuestOpened(ctx context.Context, guestID string) error
+	// RenameGuest/DeleteGuest: ErrNotFound bila tidak ada atau link sudah dibuka.
+	RenameGuest(ctx context.Context, invitationID, guestID, name string) error
+	DeleteGuest(ctx context.Context, invitationID, guestID string) error
+	CountOpenedGuests(ctx context.Context, invitationID string) (int, error)
+
+	// RSVP & ucapan
+	UpsertRSVP(ctx context.Context, r *domain.RSVP) (*domain.RSVP, error)
+	ListRSVPs(ctx context.Context, invitationID string) ([]domain.RSVP, error)
+	CreateWish(ctx context.Context, w *domain.Wish) error
+	ListWishes(ctx context.Context, invitationID string, includeHidden bool) ([]domain.Wish, error)
+	ListAllWishes(ctx context.Context) ([]domain.Wish, error)
+	SetWishHidden(ctx context.Context, id string, hidden bool) error
+
+	// Media
+	AddMedia(ctx context.Context, m *domain.Media) error
+	ListMedia(ctx context.Context, invitationID string) ([]domain.Media, error)
+
+	// Orders & pembayaran
+	CreateOrder(ctx context.Context, o *domain.Order) error
+	GetOrderByRef(ctx context.Context, ref string) (*domain.Order, error)
+	UpdateOrder(ctx context.Context, ref string, fn func(*domain.Order) error) (*domain.Order, error)
+	ListOrders(ctx context.Context, status domain.OrderStatus) ([]domain.Order, error)
+	// InsertPaymentEvent mengembalikan inserted=false bila idempotency_key sudah pernah tercatat.
+	InsertPaymentEvent(ctx context.Context, e *domain.PaymentEvent) (inserted bool, err error)
+	UpdatePaymentEvent(ctx context.Context, key string, verified bool, note string) error
+	ListPaymentEvents(ctx context.Context, orderRef string) ([]domain.PaymentEvent, error)
+
+	// Promo
+	UpsertPromo(ctx context.Context, p *domain.PromoCode) error
+	GetPromo(ctx context.Context, code string) (*domain.PromoCode, error)
+	// ConsumePromo menaikkan "used" secara atomik bila kuota masih ada.
+	ConsumePromo(ctx context.Context, code string) error
+
+	// Audit
+	AddAudit(ctx context.Context, a domain.AuditLog) error
+	ListAudit(ctx context.Context, limit int) ([]domain.AuditLog, error)
+}
