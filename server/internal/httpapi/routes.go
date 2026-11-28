@@ -95,6 +95,8 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/admin/site-settings", a.requireSuperadmin(a.adminGetSiteSettings))
 	m.HandleFunc("PUT /api/v1/admin/site-settings", a.requireSuperadmin(a.adminUpdateSiteSettings))
 	m.HandleFunc("POST /api/v1/admin/orders/{ref}/pay", a.requireSuperadmin(a.adminManualPay))
+	m.HandleFunc("POST /api/v1/admin/orders/{ref}/status", a.requireSuperadmin(a.adminSetOrderStatus))
+	m.HandleFunc("DELETE /api/v1/admin/invitations/{id}", a.requireSuperadmin(a.adminDeleteInvitation))
 	m.HandleFunc("GET /api/v1/admin/audit", a.requireAdmin(a.adminAudit))
 
 	// Internal: purge cache CDN per slug
