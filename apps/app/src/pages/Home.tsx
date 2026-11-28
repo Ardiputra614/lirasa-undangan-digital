@@ -5,6 +5,10 @@ import { Button, Card, Notice, Shell, Spinner, StatusBadge, fmtDate, go, useAuth
 export function Home() {
   const { user } = useAuth();
   const [list, setList] = useState<Inv[] | null>(null);
+  
+  // Superadmin redirect ke admin panel
+  if (user?.role === 'superadmin') { go('/admin'); return null; }
+  
   useEffect(() => { if (user) api<{ invitations: Inv[] }>('GET', '/invitations').then((r) => setList(r.invitations)); }, [user]);
   if (!user) { go('/masuk'); return null; }
   return (

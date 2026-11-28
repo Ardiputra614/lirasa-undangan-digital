@@ -40,11 +40,9 @@ func main() {
 
 const stamp = "server/web/files/.built"
 
-// buildFrontend menjalankan `node scripts/build.mjs all` bila source React lebih baru dari build terakhir.
+// buildFrontend menjalankan `node scripts/build.mjs all` setiap kali (tanpa cache).
 func buildFrontend(force bool) error {
-	if !force && !changedSince(stamp, "apps", "packages", "scripts") {
-		return nil
-	}
+	// Selalu rebuild, skip cache check
 	if _, err := exec.LookPath("node"); err != nil {
 		return fmt.Errorf("Node.js belum terpasang (butuh Node 20+): %w", err)
 	}

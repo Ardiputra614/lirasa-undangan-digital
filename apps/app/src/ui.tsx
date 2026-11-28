@@ -77,21 +77,40 @@ export function Notice({ tone = 'muted', children }: { tone?: 'muted' | 'error' 
 export function Wordmark() { return <a href="/" aria-label="Lirasa, ke beranda" className="font-display text-[22px] sm:text-[26px] leading-none text-ink">Lirasa<span className="block font-sans text-[10px] tracking-[.08em] text-muted">by ARVEPoS</span></a>; }
 
 export function Shell({ children, wide, title, actions, crumbs }: { children: ReactNode; wide?: boolean; title?: ReactNode; actions?: ReactNode; crumbs?: ReactNode }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-paper/95 sticky top-0 z-30 backdrop-blur-[2px]">
         <div className={cx('mx-auto px-4 sm:px-5 h-14 flex items-center gap-3 sm:gap-6', wide ? 'max-w-[1400px]' : 'max-w-5xl')}>
           <Wordmark />
-          <nav className="flex gap-3 sm:gap-5 text-sm text-muted whitespace-nowrap" aria-label="Utama">
-            <a href="#/" className="hover:text-ink">Undangan<span className="hidden sm:inline"> saya</span></a>
-            <a href="#/tema" className="hover:text-ink">Tema</a>
+          <nav className="hidden sm:flex gap-3 sm:gap-5 text-sm text-muted whitespace-nowrap" aria-label="Utama">
+            {user?.role !== 'superadmin' && (
+              <>
+                <a href="#/" className="hover:text-ink">Undangan saya</a>
+                <a href="#/tema" className="hover:text-ink">Tema</a>
+              </>
+            )}
             {(user?.role === 'admin' || user?.role === 'superadmin') && <a href="#/admin" className="hover:text-ink">Admin</a>}
           </nav>
           <div className="ml-auto text-sm text-muted flex items-center gap-4">
-            {user ? <><span className="hidden sm:inline">{user.email || '+' + user.phone}</span>
-              <Button variant="text" size="sm" onClick={async () => { await api('POST', '/auth/logout', {}); location.hash = '/masuk'; location.reload(); }}>Keluar</Button></>
+            {!loading && <span className="hidden sm:inline text-xs">{user?.email || (user?.phone ? '+' + user.phone : '')}</span>}
+            {user ? <Button variant="text" size="sm" onClick={async () => { await api('POST', '/auth/logout', {}); location.hash = '/masuk'; location.reload(); }}>Keluar</Button>
               : <a href="#/masuk" className="text-accent underline underline-offset-4">Masuk</a>}
+            <div className="sm:hidden">
+              <Button variant="outline" size="sm" onClick={() => setMenuOpen(!menuOpen)}>⋯</Button>
+              {menuOpen && (
+                <div className="absolute right-4 top-14 mt-1 bg-paper border border-line rounded-md shadow-lg z-40 min-w-[150px]">
+                  {user?.role !== 'superadmin' && (
+                    <>
+                      <a href="#/" className="block px-4 py-2 text-sm hover:bg-line rounded-t-md">Undangan saya</a>
+                      <a href="#/tema" className="block px-4 py-2 text-sm hover:bg-line">Tema</a>
+                    </>
+                  )}
+                  {(user?.role === 'admin' || user?.role === 'superadmin') && <a href="#/admin" className="block px-4 py-2 text-sm hover:bg-line">Admin</a>}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>

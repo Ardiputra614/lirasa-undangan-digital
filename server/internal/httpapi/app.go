@@ -115,9 +115,8 @@ func (a *App) securityHeaders(next http.Handler) http.Handler {
 var trustCF bool
 
 func clientIP(r *http.Request) string {
-	if ip := r.Header.Get("CF-Connecting-IP"); trustCF && ip != "" {
-		return ip
-	}
+	// Disable CF header: we're behind Nginx proxy, not Cloudflare
+	// If behind Cloudflare, verify netblock first (199.27.128.0/21, etc.)
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
