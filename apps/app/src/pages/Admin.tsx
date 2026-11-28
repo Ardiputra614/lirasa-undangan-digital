@@ -4,7 +4,7 @@ import { api } from '../api';
 import ThemesAdmin from './ThemesAdmin';
 import { Badge, Button, Card, Notice, Shell, Spinner, StatusBadge, cx, fmtDateTime, useAuth, useHalaman } from '../ui';
 
-const TABS = ['Order', 'Tema', 'Pengguna', 'Moderasi', 'Audit'] as const;
+const TABS = ['Order', 'Tema', 'Pengguna', 'Pengaturan', 'Hapus Undangan', 'Status Order', 'Moderasi', 'Audit'] as const;
 const ROLES = ['customer', 'reseller', 'admin', 'superadmin'] as const;
 const ROLE_LABEL: Record<string, string> = { customer: 'Customer', reseller: 'Reseller', admin: 'Admin', superadmin: 'Superadmin' };
 
@@ -17,6 +17,8 @@ export default function Admin() {
   const [users, setUsers] = useState<any[]>([]);
   const [wishes, setWishes] = useState<any[]>([]);
   const [audit, setAudit] = useState<any[]>([]);
+  const [siteSettings, setSiteSettings] = useState<any>(null);
+  const [editSettings, setEditSettings] = useState<{ brand_name?: string; brand_tagline?: string; contact_email?: string; contact_phone?: string; contact_address?: string; blog_title?: string; blog_url?: string; footer_text?: string }>({});
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const load = () => Promise.all([
     api('GET', '/admin/stats').then(setStats),
@@ -24,6 +26,7 @@ export default function Admin() {
     api('GET', '/admin/users').then((r) => setUsers(r.users)),
     api('GET', '/admin/wishes').then((r) => setWishes(r.wishes)),
     api('GET', '/admin/audit').then((r) => setAudit(r.audit)),
+    api('GET', '/admin/site-settings').then(setSiteSettings),
   ]).catch((e) => setNote({ tone: 'error', text: e.message }));
   useEffect(() => { load(); }, []);
   const moderasi = useHalaman(wishes);
@@ -106,7 +109,97 @@ export default function Admin() {
         <Card className="divide-y divide-line">{audit.map((a, i) => (
           <div key={i} className="px-4 py-3 grid md:grid-cols-[160px_160px_1fr_auto] gap-2 text-sm">
             <span className="font-mono text-[12px]">{a.action}</span><span className="text-muted">{a.actor}</span><span className="font-mono text-[12px] truncate">{a.target} {a.diff}</span><span className="text-muted text-[12px]">{fmtDateTime(a.created_at)}</span>
-          </div>))}</Card>
+          </div>
+        ))}</Card>
+      )}
+
+      {tab === 'Pengaturan' && isSuper && (
+        <Card className="overflow-x-auto">
+          <h3 className="font-display text-[24px] mb-6">Pengaturan Situs</h3>
+          {note && <div className="mb-4"><Notice tone={note.tone}>{note.text}</Notice></div>}
+          {!siteSettings && <Spinner />}
+          {siteSettings && (
+            <form onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                await api("PUT", "/admin/site-settings", editSettings);
+                setNote({ tone: "ok", text: "Pengaturan situs disimpan." });
+                setEditSettings({});
+                const s = await api("GET", "/admin/site-settings");
+                setSiteSettings(s);
+              } catch (err) { setNote({ tone: "error", text: (err as Error).message }); }
+            }} className="grid md:grid-cols-3 gap-4">
+              <Field label="Nama brand"><Input value={(editSettings.brand_name ?? siteSettings.brand_name) || ""} onChange={(e) => setEditSettings({ ...editSettings, brand_name: e.target.value })} /></Field>
+              <Field label="Tagline"><Input value={(editSettings.brand_tagline ?? siteSettings.brand_tagline) || ""} onChange={(e) => setEditSettings({ ...editSettings, brand_tagline: e.target.value })} /></Field>
+              <Field label="Email kontak"><Input type="email" value={(editSettings.contact_email ?? siteSettings.contact_email) || ""} onChange={(e) => setEditSettings({ ...editSettings, contact_email: e.target.value })} /></Field>
+              <Field label="Telepon kontak"><Input value={(editSettings.contact_phone ?? siteSettings.contact_phone) || ""} onChange={(e) => setEditSettings({ ...editSettings, contact_phone: e.target.value })} /></Field>
+              <Field label="Alamat kontak"><Input value={(editSettings.contact_address ?? siteSettings.contact_address) || ""} onChange={(e) => setEditSettings({ ...editSettings, contact_address: e.target.value })} /></Field>
+              <Field label="Judul blog"><Input value={(editSettings.blog_title ?? siteSettings.blog_title) || ""} onChange={(e) => setEditSettings({ ...editSettings, blog_title: e.target.value })} /></Field>
+              <Field label="URL blog"><Input value={(editSettings.blog_url ?? siteSettings.blog_url) || ""} onChange={(e) => setEditSettings({ ...editSettings, blog_url: e.target.value })} /></Field>
+              <Field label="Teks footer"><Input value={(editSettings.footer_text ?? siteSettings.footer_text) || ""} onChange={(e) => setEditSettings({ ...editSettings, footer_text: e.target.value })} /></Field>
+              <div className="md:col-span-3 flex gap-2">
+                <Button type="submit" variant="primary">Simpan pengaturan</Button>
+                <Button type="button" size="sm" onClick={() => setEditSettings({})}>Batal</Button>
+              </div>
+            </form>
+          )}
+          {siteSettings && (
+            <div className="mt-8">
+              <h4 className="text-xs font-semibold uppercase tracking-[.06em] text-muted mb-2">Nilai saat ini</h4>
+              <table className="w-full text-sm">
+                <tbody>
+                  {[["Nama brand", siteSettings.brand_name], ["Tagline", siteSettings.brand_tagline], ["Email kontak", siteSettings.contact_email], ["Telepon kontak", siteSettings.contact_phone], ["Alamat kontak", siteSettings.contact_address], ["Judul blog", siteSettings.blog_title], ["URL blog", siteSettings.blog_url], ["Teks footer", siteSettings.footer_text], ["Diperbarui", siteSettings.updated_by ? siteSettings.updated_by + " · " + fmtDateTime(siteSettings.updated_at) : "—"]].map(([k, v]) => (
+                    <tr key={k} className="border-b border-line last:border-b-0"><td className="px-4 py-3 text-muted w-1/3">{k}</td><td className="px-4 py-3 font-mono">{v}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'Hapus Undangan' && isSuper && (
+        <Card className="overflow-x-auto">
+          <h3 className="font-display text-[24px] mb-6">Hapus Undangan</h3>
+          <p className="text-sm text-muted mb-6">Masukkan ID undangan yang akan dihapus permanen. Hanya undangan draft atau menunggu pembayaran yang direkomendasikan dihapus.</p>
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            const id = (e.target as HTMLFormElement).elements.namedItem("invId") as HTMLInputElement;
+            try {
+              await api("DELETE", "/admin/invitations/" + id.value);
+              setNote({ tone: "ok", text: "Undangan " + id.value + " dihapus." });
+              id.value = "";
+            } catch (err) { setNote({ tone: "error", text: (err as Error).message }); }
+          }}>
+            <div className="flex gap-2">
+              <Field label="ID undangan"><Input name="invId" placeholder="contoh: draft-a1b2c3" /></Field>
+              <Button type="submit" variant="danger" size="sm">Hapus</Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {tab === 'Status Order' && isSuper && (
+        <Card className="overflow-x-auto">
+          <h3 className="font-display text-[24px] mb-6">Ubah Status Order</h3>
+          <p className="text-sm text-muted mb-6">Ubah status order secara manual. Perubahan tercatat di audit log.</p>
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            const ref = (e.target as HTMLFormElement).elements.namedItem("ordRef") as HTMLInputElement;
+            const st = (e.target as HTMLFormElement).elements.namedItem("ordSt") as HTMLSelectElement;
+            try {
+              await api("POST", "/admin/orders/" + ref.value + "/status", { status: st.value });
+              setNote({ tone: "ok", text: "Order " + ref.value + " diubah menjadi " + st.value + "." });
+              load();
+            } catch (err) { setNote({ tone: "error", text: (err as Error).message }); }
+          }}>
+            <div className="flex gap-2">
+              <Field label="Ref order"><Input name="ordRef" placeholder="contoh: TDG-261122-8F3A21C0" /></Field>
+              <Field label="Status baru"><select name="ordSt" className={inputCls}><option value="paid">Lunas</option><option value="pending">Menunggu</option><option value="expired">Kedaluwarsa</option><option value="failed">Gagal</option><option value="refunded">Dikembalikan</option></select></Field>
+              <Button type="submit" variant="primary" size="sm">Ubah status</Button>
+            </div>
+          </form>
+        </Card>
       )}
     </Shell>
   );
