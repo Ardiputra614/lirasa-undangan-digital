@@ -16,8 +16,8 @@ a{color:inherit}
 .user-menu{position:relative;display:flex;align-items:center}
 .user-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--accent);color:#FBF8F2;border:none;font-weight:600;font-size:16px;cursor:pointer;white-space:nowrap}
 .user-btn:hover{background:var(--ink);color:var(--paper)}
-.user-dropdown{position:absolute;top:100%;right:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.1);min-width:220px;margin-top:8px;display:none;z-index:100}
-.user-dropdown.show{display:block}
+.user-dropdown{position:absolute;top:100%;right:0;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.1);min-width:220px;margin-top:8px;display:none;flex-direction:column;z-index:100}
+.user-dropdown.show{display:flex}
 .dd-item{padding:12px 16px;border-bottom:1px solid var(--line)}
 .dd-item strong{display:block;font-size:14px;margin-bottom:4px}
 .dd-role{font-size:12px;color:var(--muted)}
