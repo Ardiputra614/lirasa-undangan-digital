@@ -219,7 +219,7 @@ const (
 	SessionCookie = "tg_session"
 	CSRFCookie    = "tg_csrf"
 	CSRFHeader    = "X-CSRF-Token"
-	SessionTTL    = 30 * 24 * time.Hour
+	SessionTTL    = 60 * time.Minute
 )
 
 type Sessions struct {

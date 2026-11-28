@@ -74,7 +74,8 @@ function Nav() {
       <a href="/" className="brand">Lirasa<small>by ARVEPoS</small></a>
       <nav aria-label="Utama"><a href="/tema">Tema</a><a href="/harga">Harga</a><a href="/blog">Blog</a></nav>
       <a className="btn sm" href="/app/#/tema">Buat undangan</a>
-      <a className="login" href="/app/#/masuk">Masuk</a>
+      <div id="nav-user"><a className="login" href="/app/#/masuk">Masuk</a></div>
+      <script>{`(function(){var el=document.getElementById('nav-user');if(!el)return;fetch('/api/v1/me',{credentials:'include'}).then(function(r){if(r.ok){return r.json();}throw new Error('belum masuk');}).then(function(d){var u=d.user||{};var nm=u.name||u.email||'Pengguna';var initial=nm.charAt(0).toUpperCase();var html='<div class="user-menu"><button class="user-btn" aria-label="Akun '+nm+'">'+initial+'</button><div class="user-dropdown"><div class="dd-item"><strong>'+nm+'</strong><span class="dd-role">'+(u.role||'')+'</span></div><hr class="dd-sep"><a class="dd-link" href="/app/#/undanganku">Undanganku</a><a class="dd-link" href="/app/#/masuk">Masuk ke dashboard</a><a class="dd-link dd-danger" href="/app/#/keluar">Keluar</a></div></div>';el.innerHTML=html;var btn=el.querySelector('.user-btn');var dd=el.querySelector('.user-dropdown');btn.addEventListener('click',function(){dd.style.display=dd.style.display==='block'?'none':'block';});document.addEventListener('click',function(e){if(!el.contains(e.target)){dd.style.display='none';}});var keluar=el.querySelector('.dd-danger');keluar.addEventListener('click',function(e){e.preventDefault();fetch('/api/v1/auth/logout',{method:'POST',credentials:'include'}).then(function(){location.reload();});});}).catch(function(){el.innerHTML='<a class="login" href="/app/#/masuk">Masuk</a>';});})()`}</script>
     </div></header>
   );
 }
