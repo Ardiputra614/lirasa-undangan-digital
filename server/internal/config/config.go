@@ -38,6 +38,7 @@ type Config struct {
 	CFZoneID          string
 	CFAPIToken        string
 	InternalToken     string
+	CookieDomain      string // domain untuk cookie sesi & CSRF (mis. lirasa.arvepos.com)
 	TrustCloudflare   bool // true hanya bila server hanya bisa diakses lewat Cloudflare
 	AdminEmails       []string
 	SuperadminEmails  []string
@@ -135,6 +136,7 @@ func Load() Config {
 		CFZoneID:          get("CLOUDFLARE_ZONE_ID", ""),
 		CFAPIToken:        get("CLOUDFLARE_API_TOKEN", ""),
 		InternalToken:     get("INTERNAL_TOKEN", "dev-internal"),
+		CookieDomain:      get("COOKIE_DOMAIN", ""),
 		WebDist:           get("WEB_DIST", ""),
 		AppDist:           get("APP_DIST", ""),
 		InviteDist:        get("INVITE_DIST", ""),

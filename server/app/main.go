@@ -114,7 +114,7 @@ func Run() {
 	app := &httpapi.App{
 		Cfg: cfg, Log: log, Store: st, Limiter: limiter,
 		Codes:    &auth.EmailCode{KV: kv, Mailer: mailer, Secret: []byte(cfg.SessionSecret)},
-		Sessions: &auth.Sessions{Secret: []byte(cfg.SessionSecret), Secure: !cfg.Dev(), Now: time.Now},
+		Sessions: &auth.Sessions{Secret: []byte(cfg.SessionSecret), Secure: !cfg.Dev(), CookieDomain: cfg.CookieDomain, Now: time.Now},
 		Inv:      invSvc, Pay: paySvc, Fake: fake, Cloud: cloud, Purger: purger, Now: time.Now, Started: time.Now(),
 		Files: httpapi.ResolveFiles(cfg),
 	}

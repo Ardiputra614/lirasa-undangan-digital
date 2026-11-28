@@ -223,9 +223,10 @@ const (
 )
 
 type Sessions struct {
-	Secret []byte
-	Secure bool
-	Now    func() time.Time
+	Secret   []byte
+	Secure   bool
+	CookieDomain string
+	Now      func() time.Time
 }
 
 type Session struct {
@@ -250,8 +251,14 @@ func (s *Sessions) Issue(w http.ResponseWriter, userID string) {
 	exp := s.Now().Add(SessionTTL)
 	v := userID + "|" + nonce + "|" + strconv.FormatInt(exp.Unix(), 10)
 	val := base64.RawURLEncoding.EncodeToString([]byte(v)) + "." + s.sign(v)
-	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: val, Path: "/", HttpOnly: true, Secure: s.Secure, SameSite: http.SameSiteLaxMode, Expires: exp})
-	http.SetCookie(w, &http.Cookie{Name: CSRFCookie, Value: s.CSRFFor(nonce), Path: "/", Secure: s.Secure, SameSite: http.SameSiteLaxMode, Expires: exp})
+	sc := http.Cookie{Name: SessionCookie, Value: val, Path: "/", HttpOnly: true, Secure: s.Secure, SameSite: http.SameSiteLaxMode, Expires: exp}
+	cc := http.Cookie{Name: CSRFCookie, Value: s.CSRFFor(nonce), Path: "/", Secure: s.Secure, SameSite: http.SameSiteLaxMode, Expires: exp}
+	if s.CookieDomain != "" {
+		sc.Domain = s.CookieDomain
+		cc.Domain = s.CookieDomain
+	}
+	http.SetCookie(w, &sc)
+	http.SetCookie(w, &cc)
 }
 
 func (s *Sessions) Clear(w http.ResponseWriter) {
