@@ -30,6 +30,13 @@ export function Home() {
                   <Button size="sm" onClick={() => go(`/rsvp/${inv.id}`)}>RSVP</Button>
                   {inv.status === 'active' ? <Button size="sm" onClick={() => window.open('/' + inv.slug, '_blank')}>Lihat</Button>
                     : <Button size="sm" variant="primary" onClick={() => go(`/paket/${inv.id}`)}>Aktifkan</Button>}
+                  {inv.status !== 'active' && (
+                    <Button size="sm" variant="danger" onClick={async () => {
+                      if (!confirm('Hapus undangan ini secara permanen?')) return;
+                      try { await api('DELETE', `/invitations/${inv.id}`); setList((l) => (l ?? []).filter((x) => x.id !== inv.id)); }
+                      catch (e) { alert((e as Error).message); }
+                    }}>Hapus</Button>
+                  )}
                 </div>
               </Card>
             );
@@ -51,9 +58,9 @@ export function ThemePick() {
       go(`/edit/${inv.id}`);
     } catch (e) { setErr((e as Error).message); }
   };
-  useEffect(() => { const t = new URLSearchParams(location.hash.split('?')[1]).get('pakai'); if (t) pick(t); }, []);
+  useEffect(() => { const t = new URLSearchParams(location.search).get('pakai'); if (t) pick(t); }, []);
   return (
-    <Shell title="Pilih tema" crumbs={<a href="#/">Undangan saya</a>}>
+    <Shell title="Pilih tema" crumbs={<a href="/app/">Undangan saya</a>}>
       <p className="text-muted mb-6 max-w-xl">Draft dibuat langsung, tanpa perlu masuk. Anda diminta masuk saat menyimpan pertama kali.</p>
       {err && <Notice tone="error">{err}</Notice>}
       {!themes ? <Spinner /> : [...new Set(themes.map((t) => t.collection))].map((col) => (

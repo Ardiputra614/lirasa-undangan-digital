@@ -53,6 +53,7 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/invitations", a.requireUser(a.listInvitations))
 	m.HandleFunc("GET /api/v1/invitations/{id}", a.withUser(a.getInvitation))
 	m.HandleFunc("PATCH /api/v1/invitations/{id}", a.withUser(a.patchInvitation))
+	m.HandleFunc("DELETE /api/v1/invitations/{id}", a.withUser(a.deleteInvitation))
 	m.HandleFunc("POST /api/v1/invitations/{id}/claim", a.requireUser(a.claimInvitation))
 	m.HandleFunc("POST /api/v1/invitations/{id}/publish", a.requireUser(a.publishInvitation))
 
@@ -319,6 +320,33 @@ func (a *App) patchInvitation(w http.ResponseWriter, r *http.Request) {
 		a.Purger.PurgeSlug(r.Context(), updated.Slug)
 	}
 	writeJSON(w, 200, a.view(updated, false))
+}
+
+// deleteInvitation: pemilik/staff menghapus undangan non-aktif (draft, menunggu bayar, kedaluwarsa, arsip).
+func (a *App) deleteInvitation(w http.ResponseWriter, r *http.Request) {
+	inv := a.loadEditable(w, r)
+	if inv == nil {
+		return
+	}
+	if inv.Status == domain.StatusActive {
+		writeErr(w, 409, "undangan aktif tidak bisa dihapus; hubungi admin untuk refund")
+		return
+	}
+	if err := a.Store.DeleteInvitationData(r.Context(), inv.ID); err != nil {
+		a.fail(w, err)
+		return
+	}
+	_, _ = a.Store.UpdateInvitation(r.Context(), inv.ID, func(i *domain.Invitation) error {
+		i.Status = domain.StatusArchived
+		i.Slug = i.ID // bebaskan slug agar bisa dipakai ulang
+		i.DraftKey = ""
+		return nil
+	})
+	a.Purger.PurgeSlug(r.Context(), inv.Slug)
+	if u := currentUser(r); u != nil {
+		_ = a.Store.AddAudit(r.Context(), domain.AuditLog{Actor: u.Email, Action: "invitation.delete", Target: inv.ID, Diff: `{}`})
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func (a *App) claimInvitation(w http.ResponseWriter, r *http.Request) {
@@ -1023,9 +1051,11 @@ func (a *App) adminSetRole(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) adminAudit(w http.ResponseWriter, r *http.Request) {
 	l, _ := a.Store.ListAudit(r.Context(), 100)
+	if l == nil {
+		l = []domain.AuditLog{} // jangan kirim null, .map di klien akan crash
+	}
 	writeJSON(w, 200, map[string]any{"audit": l})
 }
-
 func (a *App) internalPurge(w http.ResponseWriter, r *http.Request) {
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+a.Cfg.InternalToken)) != 1 {
 		writeErr(w, 401, "token internal salah")

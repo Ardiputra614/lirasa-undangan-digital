@@ -32,8 +32,8 @@ export default function Rsvp({ id }: { id: string }) {
   const toggle = async (w: W) => { await api('PATCH', `/invitations/${id}/wishes/${w.id}`, { is_hidden: !w.is_hidden }); load(); };
 
   return (
-    <Shell title="RSVP & ucapan" crumbs={<><a href="#/">Undangan saya</a> / {couple}</>}
-      actions={<><Button size="sm" onClick={() => (location.hash = `/tamu/${id}`)}>Kelola tamu</Button><Button size="sm" variant="primary" onClick={exportXlsx}>Export Excel</Button></>}>
+    <Shell title="RSVP & ucapan" crumbs={<><a href="/app/">Undangan saya</a> / {couple}</>}
+      actions={<><Button size="sm" onClick={() => (go(`/tamu/${id}`))}>Kelola tamu</Button><Button size="sm" variant="primary" onClick={exportXlsx}>Export Excel</Button></>}>
       {err && <div className="mb-5"><Notice tone="error">{err}</Notice></div>}
       <div className="grid grid-cols-2 md:grid-cols-5 border border-line rounded-md mb-8 bg-raised">
         {[['Hadir', s.hadir, 'text-sage'], ['Tidak hadir', s.tidak, 'text-danger'], ['Masih ragu', s.ragu, 'text-muted'], ['Total orang hadir', s.pax, 'text-ink'], ['Tamu membuka', `${s.opened}/${s.guests}`, 'text-ink']].map(([l, v, c]) => (

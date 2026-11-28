@@ -172,8 +172,8 @@ export default function Editor({ id }: { id: string }) {
   const updGift = (i: number, patch: Partial<Gift>) => set((d) => { d.gifts[i] = { ...d.gifts[i], ...patch }; });
 
   return (
-    <Shell wide crumbs={<><a href="#/">Undangan saya</a> / Editor</>}>
-      {!user && <div className="mb-5"><Notice>Draft ini tersimpan di perangkat dan server tanpa akun. <a className="text-accent underline" href="#/masuk">Masuk untuk menyimpan ke akun Anda</a> sebelum membagikan atau membayar.</Notice></div>}
+    <Shell wide crumbs={<><a href="/app/">Undangan saya</a> / Editor</>}>
+      {!user && <div className="mb-5"><Notice>Draft ini tersimpan di perangkat dan server tanpa akun. <a className="text-accent underline" href="/app/masuk">Masuk untuk menyimpan ke akun Anda</a> sebelum membagikan atau membayar.</Notice></div>}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-6 pb-5 border-b border-line">
         <div>
           <div className="flex items-center gap-3"><StatusBadge s={inv.status} /><span className="font-mono text-xs text-muted">{isDraft ? 'Pratinjau gratis' : `Paket ${spec.name}`}</span></div>
@@ -268,7 +268,7 @@ export default function Editor({ id }: { id: string }) {
                 </div>
               ))}
               <Button size="sm" disabled={c.gifts.length >= lim(spec.gift_accounts)} onClick={() => set((d) => { d.gifts.push({ provider: '', number: '', holder: '' }); })}>Tambah rekening</Button>
-              {!isDraft && spec.gift_accounts >= 0 && c.gifts.length >= spec.gift_accounts && <p className="text-xs text-muted">Paket {spec.name} maksimal {spec.gift_accounts} rekening. <a className="text-accent underline" href={`#/paket/${inv.id}`}>Upgrade</a></p>}
+              {!isDraft && spec.gift_accounts >= 0 && c.gifts.length >= spec.gift_accounts && <p className="text-xs text-muted">Paket {spec.name} maksimal {spec.gift_accounts} rekening. <a className="text-accent underline" href={`/app/paket/${inv.id}`}>Upgrade</a></p>}
             </div>
           )}
 

@@ -172,8 +172,8 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		BuyerName:    in.BuyerName,
 		BuyerEmail:   in.BuyerEmail,
 		BuyerPhone:   in.BuyerPhone,
-		ReturnURL:    fmt.Sprintf("%s/app/#/bayar/%s", s.PublicURL, o.ReferenceID),
-		CancelURL:    fmt.Sprintf("%s/app/#/bayar/%s?batal=1", s.PublicURL, o.ReferenceID),
+		ReturnURL:    fmt.Sprintf("%s/app/bayar/%s", s.PublicURL, o.ReferenceID),
+		CancelURL:    fmt.Sprintf("%s/app/bayar/%s?batal=1", s.PublicURL, o.ReferenceID),
 		NotifyURL:    s.APIURL + "/api/v1/webhooks/ipaymu",
 		ExpiredHours: 24,
 	})

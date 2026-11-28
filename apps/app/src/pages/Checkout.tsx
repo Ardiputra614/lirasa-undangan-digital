@@ -35,7 +35,7 @@ export function Checkout({ id }: { id: string }) {
   };
 
   return (
-    <Shell title={active ? 'Upgrade paket' : 'Aktifkan undangan'} crumbs={<><a href="#/">Undangan saya</a> / Paket</>}>
+    <Shell title={active ? 'Upgrade paket' : 'Aktifkan undangan'} crumbs={<><a href="/app/">Undangan saya</a> / Paket</>}>
       <p className="text-muted mb-6 max-w-2xl">{active ? 'Upgrade cukup bayar selisih; masa aktif dihitung dari pembayaran pertama.' : 'Bayar sekali per acara. Semua tema boleh dipakai di paket mana pun.'}</p>
       <div className="grid md:grid-cols-3 gap-4 mb-8" role="radiogroup" aria-label="Paket">
         {PACKAGES.filter((p) => p.price > 0).map((p) => (

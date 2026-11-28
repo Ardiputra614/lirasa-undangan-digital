@@ -73,9 +73,9 @@ function Nav() {
     <header className="nav"><div className="wrap">
       <a href="/" className="brand">Lirasa<small>by ARVEPoS</small></a>
       <nav aria-label="Utama"><a href="/tema">Tema</a><a href="/harga">Harga</a><a href="/blog">Blog</a></nav>
-      <a className="btn sm" href="/app/#/tema">Buat undangan</a>
-      <div id="nav-user"><a className="login" href="/app/#/masuk">Masuk</a></div>
-      <script>{`(function(){var el=document.getElementById('nav-user');if(!el)return;fetch('/api/v1/me',{credentials:'include'}).then(function(r){if(r.ok){return r.json();}throw new Error('belum masuk');}).then(function(d){var u=d.user||{};var nm=u.name||u.email||'Pengguna';var initial=nm.charAt(0).toUpperCase();var html='<div class="user-menu"><button class="user-btn" aria-label="Akun '+nm+'">'+initial+'</button><div class="user-dropdown"><div class="dd-item"><strong>'+nm+'</strong><span class="dd-role">'+(u.role||'')+'</span></div><hr class="dd-sep"><a class="dd-link" href="/app/#/undanganku">Undanganku</a><a class="dd-link" href="/app/#/masuk">Masuk ke dashboard</a><a class="dd-link dd-danger" href="/app/#/keluar">Keluar</a></div></div>';el.innerHTML=html;var btn=el.querySelector('.user-btn');var dd=el.querySelector('.user-dropdown');btn.addEventListener('click',function(e){e.stopPropagation();dd.classList.toggle('show');});document.addEventListener('click',function(e){if(!el.contains(e.target)){dd.classList.remove('show');}});var keluar=el.querySelector('.dd-danger');keluar.addEventListener('click',function(e){e.preventDefault();fetch('/api/v1/auth/logout',{method:'POST',credentials:'include'}).then(function(){location.reload();});});}).catch(function(){el.innerHTML='<a class="login" href="/app/#/masuk">Masuk</a>';});})()`}</script>
+      <a className="btn sm" href="/app/tema">Buat undangan</a>
+      <div id="nav-user"><a className="login" href="/app/masuk">Masuk</a></div>
+      <script>{`(function(){var el=document.getElementById('nav-user');if(!el)return;fetch('/api/v1/me',{credentials:'include'}).then(function(r){if(r.ok){return r.json();}throw new Error('belum masuk');}).then(function(d){var u=d.user||{};var nm=u.name||u.email||'Pengguna';var role=u.role||'';var href=(role==='superadmin'||role==='admin')?'/app/admin':'/app/undanganku';var initial=nm.charAt(0).toUpperCase();var icon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';el.innerHTML='<a class="user-btn" href="'+href+'" aria-label="Akun '+nm+'" title="'+nm+' ('+role+')">'+initial+'</a><button type="button" class="logout-btn" aria-label="Keluar" title="Keluar">'+icon+'</button>';el.querySelector('.logout-btn').addEventListener('click',function(){var t=(document.cookie.split('; ').find(function(c){return c.indexOf('tg_csrf=')===0;})||'').slice(7);fetch('/api/v1/auth/logout',{method:'POST',credentials:'include',headers:{'X-CSRF-Token':t,'Content-Type':'application/json'},body:'{}'}).then(function(r){if(r.ok)location.reload();});});}).catch(function(){el.innerHTML='<a class="login" href="/app/masuk">Masuk</a>';});})()`}</script>
     </div></header>
   );
 }
@@ -85,7 +85,7 @@ function Footer({ themes }: { themes: ThemeEntry[] }) {
       <div><a href="/" className="brand">Lirasa<small>by ARVEPoS</small></a><p>Undangan digital dengan rasa editorial. Bayar sekali per acara, harga terbuka, privasi tamu terjaga.</p></div>
       <div><b>Undangan</b><a href="/undangan-pernikahan-digital">Pernikahan</a></div>
       <div><b>Tema</b>{themes.slice(0, 6).map((t) => <a key={t.slug} href={`/tema/${t.slug}`}>{t.name}</a>)}</div>
-      <div><b>Lirasa</b><a href="/harga">Harga</a><a href="/blog">Blog</a><a href="/app/#/masuk">Masuk</a></div>
+      <div><b>Lirasa</b><a href="/harga">Harga</a><a href="/blog">Blog</a><a href="/app/masuk">Masuk</a></div>
       <div><b>Bantuan</b><a href="/kontak">Kontak</a><a href="/kebijakan-privasi">Kebijakan privasi</a><a href="/syarat-ketentuan">Syarat &amp; ketentuan</a><a href="/kebijakan-refund">Kebijakan refund</a></div>
     </div><div className="wrap fine">© 2026 Lirasa by ARVEPoS</div></footer>
   );
@@ -122,7 +122,7 @@ function PriceTable() {
           <p className="pval">{rupiah(p.price)}</p>
           <p className="ptag">{p.tagline}</p>
           <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-          <a className={p.popular ? 'btn' : 'btn ghost'} href="/app/#/tema">Pilih {p.name}</a>
+          <a className={p.popular ? 'btn' : 'btn ghost'} href="/app/tema">Pilih {p.name}</a>
         </article>
       ))}
     </div>
@@ -230,7 +230,7 @@ async function main() {
           <Num n="01">Undangan digital</Num>
           <h1>Undangan yang terasa disusun, bukan dirakit.</h1>
           <p className="lead">Pilih tema, isi data, bayar, lalu kirim ke ratusan tamu lewat WhatsApp. Selesai dalam lima belas menit, tanpa chat admin.</p>
-          <div className="row"><a className="btn" href="/app/#/tema">Pilih tema, gratis</a><a className="btn ghost" href="/harga">Lihat harga</a></div>
+          <div className="row"><a className="btn" href="/app/tema">Pilih tema, gratis</a><a className="btn ghost" href="/harga">Lihat harga</a></div>
           <dl className="facts"><div><dt>15 menit</dt><dd>dari daftar sampai aktif</dd></div><div><dt>Rp75 rb</dt><dd>harga mulai, sekali bayar</dd></div><div><dt>3 bulan</dt><dd>tetap aktif setelah acara</dd></div></dl>
         </div>
         <div className="hero-phone"><Phone slug="botanikal" title="Contoh undangan tema Botanikal" /><p className="cap">Ketuk untuk membuka undangan asli. Tema Botanikal.</p></div>
@@ -313,7 +313,7 @@ async function main() {
           <h2 className="h2s">Palet</h2>
           <ul className="pals">{t.palettes.map((p) => <li key={p.key}><span className="sw">{(Object.values(p.vars).length ? Object.values(p.vars).slice(0, 4) : ['#E9E4DA']).map((c, i) => <i key={i} style={{ background: c }} />)}</span>{p.label}</li>)}</ul>
           <p>Bisa dipakai di semua paket, mulai Rp75.000.</p>
-          <div className="row"><a className="btn" href={`/app/#/tema?pakai=${t.slug}`}>Pakai tema ini</a><a className="btn ghost" href={`/demo-${t.slug}`}>Buka demo layar penuh</a></div></div>
+          <div className="row"><a className="btn" href={`/app/tema?pakai=${t.slug}`}>Pakai tema ini</a><a className="btn ghost" href={`/demo-${t.slug}`}>Buka demo layar penuh</a></div></div>
         <div className="hero-phone"><Phone slug={t.slug} title={`Demo tema ${t.name}`} /></div>
       </main>
       <Footer themes={themes} />
@@ -326,7 +326,7 @@ async function main() {
       <main>
         <section className="hero wrap">
           <div className="hero-copy"><Num n="01">Undangan {l.kw}</Num><h1>{l.h1}</h1><p className="lead">{l.description}</p>
-            <div className="row"><a className="btn" href="/app/#/tema">Mulai gratis</a><a className="btn ghost" href="/harga">Lihat harga</a></div></div>
+            <div className="row"><a className="btn" href="/app/tema">Mulai gratis</a><a className="btn ghost" href="/harga">Lihat harga</a></div></div>
           <div className="hero-phone"><Phone slug={l.theme} title={`Contoh undangan ${l.kw}`} /></div>
         </section>
         <section className="band"><div className="wrap"><Num n="02">Tema</Num><ThemeGrid themes={themes.slice(0, 3)} /></div></section>
@@ -395,7 +395,7 @@ function postPage(p: Post, themes: ThemeEntry[]) {
       <p className="crumbs"><a href="/">Beranda</a> / <a href="/blog">Blog</a></p>
       <Num n="—">{p.category}</Num><h1>{p.title}</h1><p className="lead">{p.excerpt}</p>
       {p.body.map((b, i) => (b.startsWith('## ') ? <h2 key={i}>{b.slice(3)}</h2> : b.startsWith('> ') ? <blockquote key={i}>{b.slice(2)}</blockquote> : <p key={i}>{b}</p>))}
-      <aside className="cta"><b>Siap membuat undangan?</b><span>Coba semua tema gratis. Bayar hanya saat siap dibagikan.</span><a className="btn" href="/app/#/tema">Pilih tema</a></aside>
+      <aside className="cta"><b>Siap membuat undangan?</b><span>Coba semua tema gratis. Bayar hanya saat siap dibagikan.</span><a className="btn" href="/app/tema">Pilih tema</a></aside>
     </main>
     <Footer themes={themes} />
   </>);

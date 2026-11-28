@@ -31,7 +31,7 @@ func immutable(h http.Handler) http.Handler {
 		if r.URL.RawQuery != "" || strings.Contains(r.URL.Path, "-") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
-			w.Header().Set("Cache-Control", "public, max-age=300")
+			w.Header().Set("Cache-Control", "no-cache") // HTML selalu revalidate; hanya aset ber-hash yang immutable
 		}
 		h.ServeHTTP(w, r)
 	})
@@ -94,7 +94,7 @@ func (a *App) root(w http.ResponseWriter, r *http.Request) {
 		}
 		if st, err := fs.Stat(a.Files.Web, f); err == nil && !st.IsDir() {
 			if strings.HasSuffix(f, ".html") {
-				w.Header().Set("Cache-Control", "public, max-age=300, s-maxage=3600")
+				w.Header().Set("Cache-Control", "no-cache") // HTML selalu revalidate; aset statis tetap lama di-cache
 			} else {
 				w.Header().Set("Cache-Control", "public, max-age=86400")
 			}
@@ -458,7 +458,7 @@ func (a *App) fakePay(w http.ResponseWriter, r *http.Request) {
 	if err := a.Pay.HandleCallback(r.Context(), cb, raw); err != nil {
 		a.Log.Error("fake callback", "err", err)
 	}
-	http.Redirect(w, r, "/app/#/bayar/"+t.ReferenceID, http.StatusSeeOther)
+	http.Redirect(w, r, "/app/bayar/"+t.ReferenceID, http.StatusSeeOther)
 }
 
 // /dev/themes: ketiga tema dengan data contoh (Prompt 3).

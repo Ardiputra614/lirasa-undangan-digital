@@ -106,7 +106,7 @@ const api = async (c, path) => (await c.request.get(`${BASE}/api/v1${path}`)).js
 // ---------- 3. Dashboard pelanggan ----------
 {
   const { c: c0, p: p0 } = await ctx({ width: 1440, height: 900 });
-  await p0.goto(`${BASE}/app/#/masuk`, { waitUntil: 'networkidle' });
+  await p0.goto(`${BASE}/app/masuk`, { waitUntil: 'networkidle' });
   await wait(p0, 800);
   await shot(p0, '20-login', 'Login: OTP WhatsApp atau Google (tanpa kata sandi)');
   await c0.close();
@@ -115,11 +115,11 @@ const api = async (c, path) => (await c.request.get(`${BASE}/api/v1${path}`)).js
   const invs = (await api(c, '/invitations')).invitations;
   const main = invs.find((i) => i.slug === 'raka-sekar');
   const draft = invs.find((i) => i.slug === 'draft-a1b2c3');
-  await p.goto(`${BASE}/app/#/`, { waitUntil: 'networkidle' }); await wait(p, 1200);
+  await p.goto(`${BASE}/app/`, { waitUntil: 'networkidle' }); await wait(p, 1200);
   await shot(p, '21-dashboard', 'Dashboard customer: daftar undangan');
-  await p.goto(`${BASE}/app/#/tema`, { waitUntil: 'networkidle' }); await wait(p, 3500);
+  await p.goto(`${BASE}/app/tema`, { waitUntil: 'networkidle' }); await wait(p, 3500);
   await shot(p, '22-pilih-tema', 'Pilih tema dari registry (demo langsung)');
-  await p.goto(`${BASE}/app/#/edit/${main.id}`, { waitUntil: 'networkidle' }); await wait(p, 3000);
+  await p.goto(`${BASE}/app/edit/${main.id}`, { waitUntil: 'networkidle' }); await wait(p, 3000);
   await shot(p, '23-editor-mempelai', 'Editor wizard langkah 1 + live preview');
   await p.getByLabel('Nama panggilan').first().fill('Rakai');
   await wait(p, 400);
@@ -132,13 +132,13 @@ const api = async (c, path) => (await c.request.get(`${BASE}/api/v1${path}`)).js
   await p.locator('#tema').selectOption('mawar'); await wait(p, 2800);
   await shot(p, '27-editor-ganti-tema', 'Ganti tema & palet langsung dari editor');
   await p.locator('#tema').selectOption('mewah'); await wait(p, 2500);
-  await p.goto(`${BASE}/app/#/tamu/${main.id}`, { waitUntil: 'networkidle' }); await wait(p, 1500);
+  await p.goto(`${BASE}/app/tamu/${main.id}`, { waitUntil: 'networkidle' }); await wait(p, 1500);
   await shot(p, '28-tamu', 'Tamu: link personal, impor CSV, kirim via wa.me, template pesan');
-  await p.goto(`${BASE}/app/#/rsvp/${main.id}`, { waitUntil: 'networkidle' }); await wait(p, 1500);
+  await p.goto(`${BASE}/app/rsvp/${main.id}`, { waitUntil: 'networkidle' }); await wait(p, 1500);
   await shot(p, '29-rsvp', 'RSVP: badge Hadir/Tidak/Ragu, export Excel, moderasi ucapan');
 
   // Alur bayar lengkap dengan simulator iPaymu
-  await p.goto(`${BASE}/app/#/paket/${draft.id}`, { waitUntil: 'networkidle' }); await wait(p, 1200);
+  await p.goto(`${BASE}/app/paket/${draft.id}`, { waitUntil: 'networkidle' }); await wait(p, 1200);
   await p.getByPlaceholder('PAMERAN10').fill('PAMERAN10');
   await p.getByRole('button', { name: 'Pakai' }).click(); await wait(p, 800);
   await shot(p, '30-checkout', 'Checkout: pilih paket, kode promo, harga terkunci');
@@ -156,7 +156,7 @@ const api = async (c, path) => (await c.request.get(`${BASE}/api/v1${path}`)).js
   const { c, p } = await ctx({ width: 1440, height: 900 }, 'super@niskala.test');
   for (const [tab, n, cap] of [['Order', '40-admin-order', 'Superadmin: order, callback, refund'], ['Tema', '41-admin-tema', 'Registry tema: tambah/edit/nonaktifkan/hapus'],
     ['Pengguna', '43-admin-role', 'Superadmin mengatur role: superadmin, admin, reseller, customer'], ['Moderasi', '44-admin-moderasi', 'Moderasi ucapan lintas undangan'], ['Audit', '45-admin-audit', 'Audit log (pembayaran, role, tema)']]) {
-    await p.goto(`${BASE}/app/#/admin?tab=${tab}`, { waitUntil: 'networkidle' });
+    await p.goto(`${BASE}/app/admin?tab=${tab}`, { waitUntil: 'networkidle' });
     await p.reload({ waitUntil: 'networkidle' });
     await wait(p, 1200);
     await shot(p, n, cap, { fullPage: tab === 'Tema' });
@@ -167,7 +167,7 @@ const api = async (c, path) => (await c.request.get(`${BASE}/api/v1${path}`)).js
   }
   await c.close();
   const a = await ctx({ width: 1440, height: 900 }, 'admin@tandang.id');
-  await a.p.goto(`${BASE}/app/#/admin`, { waitUntil: 'networkidle' }); await wait(a.p, 1200);
+  await a.p.goto(`${BASE}/app/admin`, { waitUntil: 'networkidle' }); await wait(a.p, 1200);
   await shot(a.p, '46-admin-biasa', 'Role admin: bisa kelola order & tema, refund hanya superadmin');
   await a.c.close();
 }

@@ -58,15 +58,15 @@ export default function Guests({ id }: { id: string }) {
   };
 
   return (
-    <Shell title="Tamu" crumbs={<><a href="#/">Undangan saya</a> / {couple}</>}
-      actions={<><Button size="sm" onClick={() => location.hash = `/rsvp/${id}`}>Lihat RSVP</Button></>}>
+    <Shell title="Tamu" crumbs={<><a href="/app/">Undangan saya</a> / {couple}</>}
+      actions={<><Button size="sm" onClick={() => go(`/rsvp/${id}`)}>Lihat RSVP</Button></>}>
       <div className="grid grid-cols-3 border border-line rounded-md mb-8 bg-raised">
         {[['Tamu', guests.length], ['Sudah membuka', opened], ['Sudah RSVP', guests.filter((g) => g.rsvp).length]].map(([l, v]) => (
           <div key={l} className="p-4 sm:p-5 border-r border-line last:border-r-0"><span className="block text-xs font-semibold uppercase tracking-[.06em] text-muted">{l}</span><b className="font-display font-normal text-[40px] leading-[44px]">{v}</b></div>
         ))}
       </div>
-      {quota > 0 && <div className="mb-6"><Notice>Kuota link nama tamu: {guests?.length ?? 0} dari {quota}. <a href={`#/paket/${id}`} className="text-accent underline">Tambah kuota</a> Nama bisa diubah atau dihapus selama link belum dibuka.</Notice></div>}
-      {!personal && <div className="mb-6"><Notice>Link personal per tamu tersedia di paket berbayar. <a href={`#/paket/${id}`} className="text-accent underline">Upgrade</a></Notice></div>}
+      {quota > 0 && <div className="mb-6"><Notice>Kuota link nama tamu: {guests?.length ?? 0} dari {quota}. <a href={`/app/paket/${id}`} className="text-accent underline">Tambah kuota</a> Nama bisa diubah atau dihapus selama link belum dibuka.</Notice></div>}
+      {!personal && <div className="mb-6"><Notice>Link personal per tamu tersedia di paket berbayar. <a href={`/app/paket/${id}`} className="text-accent underline">Upgrade</a></Notice></div>}
       {note && <div className="mb-6"><Notice tone={note.tone}>{note.text}</Notice></div>}
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-8 items-start">

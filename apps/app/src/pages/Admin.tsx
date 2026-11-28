@@ -11,7 +11,7 @@ const ROLE_LABEL: Record<string, string> = { customer: 'Customer', reseller: 'Re
 export default function Admin() {
   const { user } = useAuth();
   const isSuper = user?.role === 'superadmin';
-  const [tab, setTab] = useState<(typeof TABS)[number]>(() => (new URLSearchParams(location.hash.split('?')[1]).get('tab') as (typeof TABS)[number]) || 'Order');
+  const [tab, setTab] = useState<(typeof TABS)[number]>(() => (new URLSearchParams(location.search).get('tab') as (typeof TABS)[number]) || 'Order');
   const [stats, setStats] = useState<Record<string, number> | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
@@ -20,14 +20,18 @@ export default function Admin() {
   const [siteSettings, setSiteSettings] = useState<any>(null);
   const [editSettings, setEditSettings] = useState<{ brand_name?: string; brand_tagline?: string; contact_email?: string; contact_phone?: string; contact_address?: string; blog_title?: string; blog_url?: string; footer_text?: string }>({});
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  const load = () => Promise.all([
-    api('GET', '/admin/stats').then(setStats),
-    api('GET', '/admin/orders').then((r) => setOrders(r.orders)),
-    api('GET', '/admin/users').then((r) => setUsers(r.users)),
-    api('GET', '/admin/wishes').then((r) => setWishes(r.wishes)),
-    api('GET', '/admin/audit').then((r) => setAudit(r.audit)),
-    api('GET', '/admin/site-settings').then(setSiteSettings),
-  ]).catch((e) => setNote({ tone: 'error', text: e.message }));
+  const load = () => {
+    const jobs: Promise<unknown>[] = [
+      api('GET', '/admin/stats').then(setStats),
+      api('GET', '/admin/orders').then((r) => setOrders(r.orders ?? [])),
+      api('GET', '/admin/users').then((r) => setUsers(r.users ?? [])),
+      api('GET', '/admin/wishes').then((r) => setWishes(r.wishes ?? [])),
+      api('GET', '/admin/audit').then((r) => setAudit(r.audit ?? [])),
+    ];
+    // site-settings khusus superadmin; admin biasa mendapat 403 dan akan merusak Promise.all
+    if (isSuper) jobs.push(api('GET', '/admin/site-settings').then((r) => { setSiteSettings(r); setEditSettings(r); }));
+    return Promise.all(jobs).catch((e) => setNote({ tone: 'error', text: e.message }));
+  };
   useEffect(() => { load(); }, []);
   const moderasi = useHalaman(wishes);
   if (user && user.role !== 'admin' && user.role !== 'superadmin') return <Shell><Notice tone="error">Halaman ini khusus admin.</Notice></Shell>;
@@ -41,6 +45,19 @@ export default function Admin() {
     try { await api('PATCH', `/admin/users/${id}/role`, { role }); setNote({ tone: 'ok', text: `Role diubah menjadi ${ROLE_LABEL[role]}.` }); load(); }
     catch (e) { setNote({ tone: 'error', text: (e as Error).message }); }
   };
+  const manualPay = async (ref: string) => {
+    try { await api('POST', `/admin/orders/${ref}/pay`); setNote({ tone: 'ok', text: `Order ${ref} ditandai lunas.` }); load(); }
+    catch (e) { setNote({ tone: 'error', text: (e as Error).message }); }
+  };
+  const setOrderStatus = async (ref: string, status: string) => {
+    try { await api('POST', `/admin/orders/${ref}/status`, { status }); setNote({ tone: 'ok', text: `Status ${ref} diubah ke ${status}.` }); load(); }
+    catch (e) { setNote({ tone: 'error', text: (e as Error).message }); }
+  };
+  const saveSettings = async () => {
+    try { await api('PUT', '/admin/site-settings', editSettings); setNote({ tone: 'ok', text: 'Pengaturan disimpan. Jalankan rebuild frontend agar berlaku di halaman statis.' }); load(); }
+    catch (e) { setNote({ tone: 'error', text: (e as Error).message }); }
+  };
+  const tabs = isSuper ? TABS : TABS.filter((t) => t !== 'Pengaturan');
 
   return (
     <Shell wide title="Panel admin" actions={<Badge tone={isSuper ? 'accent' : 'ink'}>{ROLE_LABEL[user?.role ?? '']}</Badge>}>
@@ -50,7 +67,7 @@ export default function Admin() {
         ))}
       </div>
       <div className="flex gap-1 overflow-x-auto border-b border-line mb-6" role="tablist">
-        {TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('h-11 px-4 text-sm -mb-px border-b-2', tab === t ? 'border-accent text-ink font-medium' : 'border-transparent text-muted')}>{t}</button>)}
+        {tabs.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('h-11 px-4 text-sm -mb-px border-b-2', tab === t ? 'border-accent text-ink font-medium' : 'border-transparent text-muted')}>{t}</button>)}
       </div>
       {note && <div className="mb-5"><Notice tone={note.tone}>{note.text}</Notice></div>}
 
@@ -65,9 +82,17 @@ export default function Admin() {
                 <td className="px-4 py-3 font-mono">{rupiah(o.amount - o.discount)}{o.promo_code && <span className="block text-[11px] text-sage">{o.promo_code}</span>}</td>
                 <td className="px-4 py-3"><StatusBadge s={o.status} /></td><td className="px-4 py-3 font-mono text-[12px]">{o.payment_events}×</td>
                 <td className="px-4 py-3 text-muted text-[13px]">{fmtDateTime(o.created_at)}</td>
-                <td className="px-4 py-3 text-right">{o.status === 'paid' && (isSuper
-                  ? <Button size="sm" variant="danger" onClick={() => { if (confirm(`Refund ${o.reference_id}?`)) refund(o.reference_id, false); }}>Refund</Button>
-                  : <span className="text-[12px] text-muted">Refund: superadmin</span>)}</td>
+                <td className="px-4 py-3 text-right">
+                  <div className="flex gap-2 justify-end items-center flex-wrap">
+                    {isSuper && o.status === 'pending' && <Button size="sm" onClick={() => manualPay(o.reference_id)}>Tandai lunas</Button>}
+                    {isSuper && <select aria-label={`Status ${o.reference_id}`} className="h-10 px-3 rounded-md border border-line bg-raised text-sm" value={o.status} onChange={(e) => setOrderStatus(o.reference_id, e.target.value)}>
+                      {['pending', 'paid', 'expired', 'failed', 'refunded'].map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>}
+                    {o.status === 'paid' && (isSuper
+                      ? <Button size="sm" variant="danger" onClick={() => { if (confirm(`Refund ${o.reference_id}?`)) refund(o.reference_id, false); }}>Refund</Button>
+                      : <span className="text-[12px] text-muted">Refund: superadmin</span>)}
+                  </div>
+                </td>
               </tr>))}</tbody>
           </table>
         </Card>
@@ -85,13 +110,31 @@ export default function Admin() {
                 <tr key={u.id} className="border-b border-line last:border-b-0">
                   <td className="px-4 py-3"><b className="font-medium">{u.name || '—'}</b><span className="block text-muted text-[13px]">{u.email || '+' + u.phone}</span></td>
                   <td className="px-4 py-3">{isSuper && u.id !== user?.id
-                    ? <select aria-label={`Role ${u.email}`} className="h-9 px-2 rounded-md border border-line bg-raised text-sm" value={u.role} onChange={(e) => setRole(u.id, e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+                    ? <select aria-label={`Role ${u.email}`} className="h-10 px-3 rounded-md border border-line bg-raised text-sm" value={u.role} onChange={(e) => setRole(u.id, e.target.value)}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
                     : <Badge tone={u.role === 'superadmin' ? 'accent' : u.role === 'admin' ? 'ink' : 'muted'}>{ROLE_LABEL[u.role]}</Badge>}</td>
                   <td className="px-4 py-3 font-mono">{u.invitations}</td><td className="px-4 py-3 text-muted text-[13px]">{fmtDateTime(u.created_at)}</td>
                 </tr>))}</tbody>
             </table>
           </Card>
         </>
+      )}
+
+      {tab === 'Pengaturan' && isSuper && (
+        <Card className="p-5 grid gap-4 max-w-xl">
+          <div><h2 className="font-display text-2xl">Pengaturan situs</h2>
+          <p className="text-sm text-muted">Merek, kontak, blog, dan footer untuk halaman publik. Berlaku setelah frontend di-rebuild.</p></div>
+          {!siteSettings ? <Spinner /> : (
+            <>
+              {([['brand_name', 'Nama brand'], ['brand_tagline', 'Tagline'], ['contact_email', 'Email kontak'], ['contact_phone', 'Telepon/WA kontak'], ['contact_address', 'Alamat kontak'], ['blog_title', 'Judul blog'], ['blog_url', 'URL blog'], ['footer_text', 'Teks footer']] as const).map(([k, label]) => (
+                <label key={k} className="grid gap-1 text-sm">
+                  <span className="text-muted">{label}</span>
+                  <input className="border border-line rounded px-3 py-2 bg-paper" value={(editSettings as Record<string, string>)?.[k] ?? ''} onChange={(e) => setEditSettings((s) => ({ ...s, [k]: e.target.value }))} />
+                </label>
+              ))}
+              <div><Button variant="primary" onClick={saveSettings}>Simpan pengaturan</Button></div>
+            </>
+          )}
+        </Card>
       )}
 
       {tab === 'Moderasi' && (
