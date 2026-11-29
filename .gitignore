@@ -12,3 +12,4 @@ server/web/files/*
 /undangan-niskala.exe
 server/web/files/.built
 /dist-vps/
+.env.dev.bak

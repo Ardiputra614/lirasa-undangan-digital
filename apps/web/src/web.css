@@ -15,8 +15,8 @@ a{color:inherit}
 .nav .btn{margin-left:auto}
 .user-menu{position:relative;display:flex;align-items:center}
 #nav-user{display:flex;align-items:center;gap:8px}
-.user-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--accent);color:#FBF8F2;border:none;font-weight:600;font-size:16px;cursor:pointer;white-space:nowrap}
-.user-btn:hover{background:var(--ink);color:var(--paper)}
+.user-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--accent) 0%,#7c2d12 100%);color:#FBF8F2;border:none;font-weight:700;font-size:16px;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(156,90,99,.35);ring:2px solid rgba(156,90,99,.25);transition:transform .15s ease,box-shadow .15s ease}
+.user-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(156,90,99,.45)}
 .user-dropdown{position:absolute;top:100%;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);min-width:240px;margin-top:8px;display:none;flex-direction:column;z-index:100}
 .user-dropdown.show{display:flex}
 .dd-item{padding:14px 18px;border-bottom:1px solid var(--line)}
@@ -126,5 +126,5 @@ body.cinta{--paper:#FCF2EF;--raised:#FFF9F7;--line:#EFD5D1;--accent:#AB4259;--in
 .tcard>.tcol,.tcard>h3,.tcard>.tdesc{max-width:340px;margin-left:auto;margin-right:auto}
 .cinta .tprev{border-color:#5A2433;box-shadow:0 30px 60px -30px rgba(122,40,60,.45)}
 
-.logout-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:transparent;color:var(--muted);border:1px solid var(--line);cursor:pointer}
-.logout-btn:hover{color:#DC2626;border-color:#DC2626;background:#FEE2E2}
+.logout-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;cursor:pointer;transition:all .15s ease}
+.logout-btn:hover{background:#DC2626;color:#fff;border-color:#DC2626;transform:translateY(-1px);box-shadow:0 4px 12px rgba(220,38,38,.35)}
