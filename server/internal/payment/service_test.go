@@ -568,3 +568,30 @@ func TestLatePaymentOnClosedOrDeletedOrderGoesToRefundQueue(t *testing.T) {
 		t.Fatal("pembayaran terlambat tidak boleh mengaktifkan undangan")
 	}
 }
+
+func TestIPaymuCreateRedirectDoesNotEscapeAmpersand(t *testing.T) {
+	var gotSig string
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotSig = r.Header.Get("signature")
+		gotBody, _ = io.ReadAll(r.Body)
+		io.WriteString(w, `{"Status":200,"Message":"success","Data":{"SessionID":"S1","Url":"https://pay.example/x"}}`)
+	}))
+	defer srv.Close()
+	c := NewIPaymu("VA1", "KEY1", true)
+	c.BaseURL = srv.URL
+	_, err := c.CreateRedirect(context.Background(), RedirectRequest{ReferenceID: "TDG-1", Product: "Lirasa Signature (new)", Amount: 249000,
+		BuyerName: "Raka & Sekar <3>", BuyerEmail: "a@b.id", ReturnURL: "http://x?a=1&b=2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(gotBody), `\u0026`) || strings.Contains(string(gotBody), `\u003c`) || !strings.Contains(string(gotBody), "Raka & Sekar <3>") {
+		t.Fatalf("body tidak boleh meng-escape karakter HTML: %s", gotBody)
+	}
+	if gotBody[len(gotBody)-1] == '\n' {
+		t.Fatal("body tidak boleh diakhiri newline")
+	}
+	if gotSig != Sign("POST", "VA1", gotBody, "KEY1") {
+		t.Fatal("tanda tangan harus dihitung dari byte yang sama dengan yang dikirim")
+	}
+}

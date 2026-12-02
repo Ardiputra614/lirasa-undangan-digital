@@ -82,10 +82,16 @@ func Sign(method, va string, body []byte, apiKey string) string {
 }
 
 func (c *IPaymu) post(ctx context.Context, path string, payload any, out any) error {
-	body, err := json.Marshal(payload)
-	if err != nil {
+	// Tanpa escape HTML: json.Marshal mengubah "&", "<", ">" menjadi \u0026 dst. Nama pasangan seperti "Raka & Sekar"
+	// lalu terkirim sebagai \u0026, dan iPaymu menghitung ulang tanda tangan dari isi yang sudah didekode,
+	// sehingga ditolak "unauthorized signature". Tanda tangan harus dihitung dari byte yang sama persis dengan yang dikirim.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(payload); err != nil {
 		return err
 	}
+	body := bytes.TrimRight(buf.Bytes(), "\n")
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.BaseURL+path, bytes.NewReader(body))
 	if err != nil {
 		return err
