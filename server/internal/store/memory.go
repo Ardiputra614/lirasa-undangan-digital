@@ -515,6 +515,27 @@ func (m *Memory) UpdateOrder(_ context.Context, ref string, fn func(*domain.Orde
 	return cp(c), nil
 }
 
+func (m *Memory) DeleteUnpaidOrders(_ context.Context, invitationID string) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var refs []string
+	for k, o := range m.orders {
+		if o.InvitationID != invitationID {
+			continue
+		}
+		if o.Status == domain.OrderPending || o.Status == domain.OrderExpired || o.Status == domain.OrderFailed {
+			refs = append(refs, o.ReferenceID)
+			for ek, e := range m.events {
+				if e.OrderRef == o.ReferenceID {
+					delete(m.events, ek)
+				}
+			}
+			delete(m.orders, k)
+		}
+	}
+	return refs, nil
+}
+
 func (m *Memory) ListOrdersByInvitation(_ context.Context, invitationID string) ([]domain.Order, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

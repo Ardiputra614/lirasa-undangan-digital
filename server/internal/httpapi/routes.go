@@ -335,15 +335,10 @@ func (a *App) deleteInvitation(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
-	// Tagihan yang masih menunggu dibatalkan, supaya tidak bisa dibayar setelah undangan dihapus.
-	if pend, err := a.Store.ListOrders(r.Context(), domain.OrderPending); err == nil {
-		for _, o := range pend {
-			if o.InvitationID == inv.ID {
-				_, _ = a.Store.UpdateOrder(r.Context(), o.ReferenceID, func(x *domain.Order) error {
-					x.Status = domain.OrderExpired
-					return nil
-				})
-			}
+	// Data pembayaran yang belum lunas (pending, kedaluwarsa, gagal) ikut dihapus. Order lunas dan refund tetap disimpan.
+	if refs, err := a.Store.DeleteUnpaidOrders(r.Context(), inv.ID); err == nil && len(refs) > 0 {
+		if u := currentUser(r); u != nil {
+			_ = a.Store.AddAudit(r.Context(), domain.AuditLog{Actor: u.Email, Action: "order.deleted_unpaid", Target: inv.ID, Diff: fmt.Sprintf(`{"refs":%q}`, strings.Join(refs, ","))})
 		}
 	}
 	_, _ = a.Store.UpdateInvitation(r.Context(), inv.ID, func(i *domain.Invitation) error {
