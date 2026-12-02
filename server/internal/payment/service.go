@@ -252,10 +252,29 @@ func (s *Service) HandleCallback(ctx context.Context, cb *Callback, raw []byte) 
 		note = err.Error()
 	}
 	_ = s.Store.UpdatePaymentEvent(ctx, key, err == nil, note)
+	if errors.Is(err, ErrOrderClosed) || errors.Is(err, store.ErrNotFound) {
+		s.flagLatePayment(ctx, cb)
+	}
 	if errors.Is(err, ErrNotPaid) || errors.Is(err, ErrOrderClosed) {
 		return nil // bukan error untuk iPaymu; cukup tercatat
 	}
 	return err
+}
+
+// flagLatePayment: callback datang untuk order yang sudah tidak pending (kedaluwarsa, dibatalkan, atau sudah dihapus).
+// Bila iPaymu memastikan transaksi itu lunas, uangnya sudah diterima: catat ke antrean refund. Isi callback tidak dipercaya;
+// kelunasan dicek ulang lewat API cek transaksi.
+func (s *Service) flagLatePayment(ctx context.Context, cb *Callback) {
+	if o, err := s.Store.GetOrderByRef(ctx, cb.ReferenceID); err == nil && (o.Status == domain.OrderPaid || o.Status == domain.OrderRefunded) {
+		return // callback susulan untuk order yang sudah beres
+	}
+	trx, err := s.Gateway.CheckTransaction(ctx, cb.TrxID)
+	if err != nil || !trx.IsPaid() || trx.ReferenceID != cb.ReferenceID {
+		return
+	}
+	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: "ipaymu", Action: "order.paid_invitation_closed", Target: cb.ReferenceID,
+		Diff: fmt.Sprintf(`{"reason":"order_closed_or_deleted","trx_id":%q,"amount":%d}`, trx.TransactionID, trx.Amount)})
+	s.Log.Error("pembayaran diterima untuk order yang sudah tidak aktif, perlu refund", "ref", cb.ReferenceID, "trx", trx.TransactionID)
 }
 
 func safeJSON(raw []byte) []byte {
