@@ -114,6 +114,7 @@ jadi aman dijalankan berulang kali dan dari beberapa server sekaligus.
 - Halaman `/app/masuk` otomatis mengarahkan pengguna yang sudah login ke beranda dashboard.
 - **Membuat undangan wajib login.** Draft anonim dan penyimpanan draft di browser sudah dihapus; `POST /api/v1/invitations` mengembalikan 401 bila belum masuk.
 - **Bayar lagi**: dari halaman Pesanan atau status pembayaran, tagihan dibuat ulang dengan paket yang sama dan langsung diarahkan ke halaman pembayaran iPaymu (tanpa memilih paket lagi).
+- **Pembayaran terlambat** (tagihan sudah kedaluwarsa, dibatalkan, atau ordernya sudah dihapus tetapi pelanggan tetap membayar di iPaymu): callback dicek ulang ke iPaymu; bila lunas, kasus masuk antrean refund. Undangan tidak diaktifkan.
 - **Pembayaran untuk undangan yang tidak bisa diaktifkan** (mis. sudah diarsipkan): order tetap tercatat lunas, undangan tidak berubah, dan kasus muncul di `GET /api/v1/admin/refund-queue` untuk refund manual.
 - **Bayar manual** (superadmin, `POST /api/v1/admin/orders/{ref}/pay`): lewat jalur yang sama dengan iPaymu, undangan ikut aktif. Hanya untuk order pending.
 
