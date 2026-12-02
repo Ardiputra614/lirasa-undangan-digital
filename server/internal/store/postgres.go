@@ -465,6 +465,26 @@ func (s *Postgres) ListOrders(ctx context.Context, st domain.OrderStatus) ([]dom
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Order, error) { o, err := scanOrder(r); return *o, err })
 }
 
+func (s *Postgres) DeleteUnpaidOrders(ctx context.Context, invitationID string) ([]string, error) {
+	var refs []string
+	err := pgx.BeginFunc(ctx, s.P, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT reference_id FROM orders WHERE invitation_id=$1::uuid AND status IN ('pending','expired','failed') FOR UPDATE`, invitationID)
+		if err != nil {
+			return err
+		}
+		refs, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil || len(refs) == 0 {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM payment_events WHERE order_id IN (SELECT id FROM orders WHERE reference_id = ANY($1))`, refs); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM orders WHERE reference_id = ANY($1)`, refs)
+		return err
+	})
+	return refs, err
+}
+
 func (s *Postgres) ListOrdersByInvitation(ctx context.Context, invitationID string) ([]domain.Order, error) {
 	rows, err := s.P.Query(ctx, `SELECT `+orderCols+` FROM orders o LEFT JOIN promo_codes p ON p.id=o.promo_id WHERE o.invitation_id = $1::uuid ORDER BY o.created_at DESC LIMIT 200`, invitationID)
 	if err != nil {
