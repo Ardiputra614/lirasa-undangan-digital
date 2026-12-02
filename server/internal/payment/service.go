@@ -53,6 +53,7 @@ var (
 	ErrOrderClosed    = errors.New("order sudah tidak pending")
 	ErrRefundDenied   = errors.New("refund tidak memenuhi syarat")
 	ErrBadPackage     = errors.New("paket tidak valid")
+	ErrGateway        = errors.New("layanan pembayaran sedang bermasalah, coba lagi sebentar")
 	ErrArchived       = errors.New("undangan sudah diarsipkan dan tidak bisa dibayar; buat undangan baru")
 	ErrPaidButClosed  = errors.New("pembayaran diterima, tetapi undangan tidak bisa diaktifkan; tim akan menghubungi Anda untuk refund")
 )
@@ -220,7 +221,10 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		ExpiredHours: 24,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("gagal membuat tagihan: %w", err)
+		// Detail asli hanya di log server; pelanggan melihat pesan umum. Order dibatalkan agar tidak menggantung.
+		s.Log.Error("iPaymu gagal membuat tagihan", "ref", o.ReferenceID, "err", err)
+		_, _ = s.expireOrder(ctx, o)
+		return nil, ErrGateway
 	}
 	return s.Store.UpdateOrder(ctx, o.ReferenceID, func(x *domain.Order) error {
 		x.GatewayRef, x.PaymentURL = res.SessionID, res.URL
