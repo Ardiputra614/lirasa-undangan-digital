@@ -30,6 +30,9 @@ function Router() {
   // Tunggu auth check selesai sebelum render route apapun
   if (loading) return <Spinner />;
 
+  // Sudah masuk: halaman masuk tidak boleh diakses, arahkan ke beranda
+  if (a === 'masuk' && user) { go('/'); return null; }
+
   // Redirect ke login jika route butuh auth tapi belum login
   const authRequired = (['', 'undanganku', 'tamu', 'rsvp', 'paket', 'pesanan', 'admin'].includes(a) || a === 'edit');
   if (authRequired && !user) { go('/masuk'); return null; }
