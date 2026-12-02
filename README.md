@@ -83,6 +83,13 @@ Pakai Docker: `docker build -t tandang . && docker run --env-file .env -p 8080:8
 
 Di mode `production`, server **menolak start** bila rahasia masih bawaan, `PUBLIC_URL` bukan https, atau SMTP kosong.
 
+### Cek kredensial iPaymu
+Bila bayar gagal dengan log `iPaymu gagal membuat tagihan ... 401 unauthorized signature`, jalankan di server:
+```bash
+scripts/cek-ipaymu.sh /path/ke/.env production
+```
+Skrip mengirim permintaan cek saldo bertanda tangan memakai VA dan API key dari `.env` (kunci tidak dicetak). HTTP 200 berarti kredensial benar; 401 berarti VA atau API key salah, atau akun belum aktif untuk API.
+
 ### Gmail SMTP (kode verifikasi)
 1. Aktifkan **2-Step Verification** di akun Google pengirim.
 2. Buka **myaccount.google.com/apppasswords**, buat App Password (16 huruf).
