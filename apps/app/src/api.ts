@@ -43,3 +43,11 @@ export function useThemes() {
   useEffect(() => { fetchThemes().then(setT); }, []);
   return t;
 }
+
+// Buat ulang tagihan untuk order yang sama (paket, jenis, dan promo sama) lalu langsung ke halaman pembayaran iPaymu.
+// Tagihan lama yang masih pending tanpa link pembayaran dibatalkan dulu.
+export async function payAgain(o: { reference_id: string; invitation_id: string; package: string; kind: string; status: string; promo_code?: string }) {
+  if (o.status === 'pending') await api('POST', `/orders/${o.reference_id}/cancel`, {}).catch(() => undefined);
+  const r = await api<{ order: { reference_id: string; payment_url?: string } }>('POST', '/orders', { invitation_id: o.invitation_id, package: o.package, kind: o.kind, promo: o.promo_code ?? '' });
+  if (r.order.payment_url) location.href = r.order.payment_url; else location.href = `/app/bayar/${r.order.reference_id}`;
+}

@@ -346,7 +346,7 @@ func TestThemeOrnaments(t *testing.T) {
 	}
 }
 
-func TestDeleteNeverPaidInvitationReturnsToDraft(t *testing.T) {
+func TestDeletedDraftDisappearsFromList(t *testing.T) {
 	a, st, _ := newApp(t)
 	c := a.as(t, st, "hapus@contoh.id", domain.RoleCustomer)
 	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
@@ -355,9 +355,26 @@ func TestDeleteNeverPaidInvitationReturnsToDraft(t *testing.T) {
 	if w := c.do("DELETE", "/api/v1/invitations/"+inv.ID, ""); w.Code != 200 {
 		t.Fatalf("hapus: %d %s", w.Code, w.Body)
 	}
-	got, _ := st.GetInvitation(context.Background(), inv.ID)
-	if got.Status != domain.StatusDraft {
-		t.Fatalf("belum pernah dibayar harus kembali ke draft, dapat %s", got.Status)
+	var list struct{ Invitations []struct{ ID string } }
+	w = c.do("GET", "/api/v1/invitations", "")
+	_ = json.Unmarshal(w.Body.Bytes(), &list)
+	for _, x := range list.Invitations {
+		if x.ID == inv.ID {
+			t.Fatal("undangan yang dihapus tidak boleh tampil di daftar")
+		}
+	}
+}
+
+func TestCreateInvitationRequiresLogin(t *testing.T) {
+	a, _, _ := newApp(t)
+	var anon *client
+	r := httptest.NewRequest("POST", "/api/v1/invitations", strings.NewReader(`{"theme":"kawung-emas"}`))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	a.Handler().ServeHTTP(w, r)
+	_ = anon
+	if w.Code != 401 {
+		t.Fatalf("tanpa login harus 401, dapat %d %s", w.Code, w.Body)
 	}
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PACKAGES, RANK, rupiah } from '@lirasa/schema';
-import { api, type Inv } from '../api';
+import { api, payAgain, type Inv } from '../api';
 import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, cx, fmtDate, go, useAuth } from '../ui';
 
 
@@ -92,6 +92,7 @@ export function Checkout({ id }: { id: string }) {
 // Halaman sukses: terbarui otomatis; server mengecek ulang ke iPaymu setiap dipanggil.
 export function PayStatus({ ref }: { ref: string }) {
   const [d, setD] = useState<any>(null);
+  const [retrying, setRetrying] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => {
     let n = 0;
@@ -122,7 +123,7 @@ export function PayStatus({ ref }: { ref: string }) {
         <div className="flex gap-3 flex-wrap">
           {paid ? <><Button variant="primary" onClick={() => go(`/tamu/${inv.id}`)}>Kirim ke tamu</Button><Button onClick={() => window.open('/' + inv.slug, '_blank')}>Lihat undangan</Button></>
             : o.status === 'pending' && o.payment_url ? <Button variant="primary" onClick={() => (location.href = o.payment_url)}>Lanjutkan pembayaran</Button>
-              : <Button onClick={() => go(`/paket/${inv.id}`)}>Bayar lagi</Button>}
+              : <Button variant="primary" disabled={retrying} onClick={async () => { setRetrying(true); try { await payAgain({ ...o, invitation_id: inv.id }); } catch (e) { setErr((e as Error).message); setRetrying(false); } }}>{retrying ? 'Membuat tagihan…' : 'Bayar lagi'}</Button>}
         </div>
       </div>
     </Shell>

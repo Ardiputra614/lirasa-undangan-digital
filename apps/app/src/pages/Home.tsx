@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, draftKeys, STATUS_LABEL, useThemes, type Inv } from '../api';
+import { api, STATUS_LABEL, useThemes, type Inv } from '../api';
 import { Button, Card, Notice, Shell, Spinner, StatusBadge, fmtDate, go, useAuth } from '../ui';
 
 export function Home() {
@@ -47,14 +47,15 @@ export function Home() {
   );
 }
 
-// "Pakai tema ini": langsung membuat draft tanpa login (US-01).
+// "Pakai tema ini": login dulu, lalu draft dibuat di akun pengguna.
 export function ThemePick() {
   const themes = useThemes();
+  const { user } = useAuth();
   const [err, setErr] = useState('');
   const pick = async (slug: string) => {
+    if (!user) { go('/masuk'); return; }
     try {
       const inv = await api<Inv>('POST', '/invitations', { theme: slug });
-      if (inv.draft_key) { draftKeys.set(inv.id, inv.draft_key); try { localStorage.setItem('tg_pending_draft', inv.id); } catch { /* */ } }
       go(`/edit/${inv.id}`);
     } catch (e) { setErr((e as Error).message); }
   };

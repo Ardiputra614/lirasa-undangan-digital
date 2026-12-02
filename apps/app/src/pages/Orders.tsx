@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { rupiah } from '@lirasa/schema';
-import { api } from '../api';
+import { api, payAgain } from '../api';
 import { Button, Card, Notice, Shell, Spinner, StatusBadge, fmtDate, go } from '../ui';
 
 type Order = {
   reference_id: string; invitation_id: string; package: string; kind: string; amount: number; discount: number;
-  status: string; payment_url?: string; expires_at: string; paid_at?: string; created_at: string;
+  status: string; promo_code?: string; payment_url?: string; expires_at: string; paid_at?: string; created_at: string;
 };
 
 const KIND: Record<string, string> = { new: '', upgrade: ' (upgrade)', extend: ' (perpanjang)' };
@@ -49,11 +49,12 @@ export function Orders() {
                 </div>
               </div>
               <div className="flex gap-2 flex-wrap mt-4">
+                {live && !o.payment_url && <Button size="sm" variant="primary" onClick={() => payAgain(o).catch((e) => setErr((e as Error).message))}>Bayar lagi</Button>}
                 {live && o.payment_url && <Button size="sm" variant="primary" onClick={() => (location.href = o.payment_url!)}>Lanjutkan pembayaran</Button>}
                 {live && <Button size="sm" variant="danger" onClick={() => cancel(o.reference_id)}>Batalkan</Button>}
                 {live && <Button size="sm" onClick={() => go(`/bayar/${o.reference_id}`)}>Cek status</Button>}
                 {status === 'paid' && <Button size="sm" onClick={() => go(`/bayar/${o.reference_id}`)}>Lihat detail</Button>}
-                {(status === 'expired' || status === 'failed') && <Button size="sm" variant="primary" onClick={() => go(`/paket/${o.invitation_id}`)}>Buat tagihan baru</Button>}
+                {(status === 'expired' || status === 'failed') && <Button size="sm" variant="primary" onClick={() => payAgain(o).catch((e) => setErr((e as Error).message))}>Bayar lagi</Button>}
               </div>
             </Card>
           );
