@@ -300,6 +300,17 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 	return s.markPaid(ctx, ref, trx.TransactionID, paidAt)
 }
 
+// ManualPay: superadmin menandai order lunas secara manual (mis. transfer bank). Memakai jalur markPaid yang sama,
+// sehingga undangan ikut aktif dan invoice terkirim. Hanya untuk order yang masih pending.
+func (s *Service) ManualPay(ctx context.Context, ref, actor string) (*domain.Order, error) {
+	o, err := s.markPaid(ctx, ref, "MANUAL-"+ref, s.Now())
+	if err != nil && !errors.Is(err, ErrPaidButClosed) {
+		return o, err
+	}
+	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: actor, Action: "order.manual_pay", Target: ref, Diff: `{"status":"paid"}`})
+	return o, err
+}
+
 func (s *Service) markPaid(ctx context.Context, ref, gatewayRef string, paidAt time.Time) (*domain.Order, error) {
 	o, err := s.Store.UpdateOrder(ctx, ref, func(x *domain.Order) error {
 		if x.Status != domain.OrderPending {

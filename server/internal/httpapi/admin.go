@@ -52,16 +52,11 @@ func (a *App) adminManualPay(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "ref wajib diisi")
 		return
 	}
-	o, err := a.Store.UpdateOrder(r.Context(), ref, func(cur *domain.Order) error {
-		cur.Status = domain.OrderPaid
-		return nil
-	})
+	o, err := a.Pay.ManualPay(r.Context(), ref, currentUser(r).Email)
 	if err != nil {
 		a.fail(w, err)
 		return
 	}
-	u := currentUser(r)
-	_ = a.Store.AddAudit(r.Context(), domain.AuditLog{Actor: u.Email, Action: "order.manual_pay", Target: ref, Diff: `{"status":"paid"}`})
 	writeJSON(w, 200, o)
 }
 
