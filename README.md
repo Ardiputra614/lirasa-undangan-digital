@@ -92,6 +92,8 @@ Catatan: body permintaan ke iPaymu dikirim tanpa escape HTML (`&` tetap `&`, buk
 
 Klien iPaymu mengikuti implementasi `arvepos` yang sudah berjalan di produksi: urutan field body tetap, `qty` dan `price` berupa angka, header `timestamp` dalam WIB (UTC+7).
 
+Tambahkan argumen ketiga `payment` untuk juga mengirim permintaan pembayaran dengan bentuk body yang sama seperti aplikasi (membuat satu tagihan uji Rp10.000 yang tidak perlu dibayar). Baris "Lirasa API berjalan" di log memuat `revisi` (commit build) untuk memastikan versi yang berjalan.
+
 Skrip mengirim permintaan cek saldo bertanda tangan memakai VA dan API key dari `.env` (kunci tidak dicetak). HTTP 200 berarti kredensial benar; 401 berarti VA atau API key salah, atau akun belum aktif untuk API.
 
 ### Gmail SMTP (kode verifikasi)
