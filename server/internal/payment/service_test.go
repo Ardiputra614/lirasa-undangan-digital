@@ -505,3 +505,18 @@ func TestCancelOrderReturnsDraftAndBlocksPaid(t *testing.T) {
 		t.Fatalf("batal dua kali harus ErrOrderClosed: %v", err)
 	}
 }
+
+func TestManualPayActivatesInvitation(t *testing.T) {
+	svc, _, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgSignature, "")
+	if _, err := svc.ManualPay(context.Background(), o.ReferenceID, "super@tes"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetInvitation(context.Background(), inv.ID)
+	if got.Status != domain.StatusActive {
+		t.Fatalf("bayar manual harus mengaktifkan undangan, dapat %s", got.Status)
+	}
+	if _, err := svc.ManualPay(context.Background(), o.ReferenceID, "super@tes"); !errors.Is(err, ErrOrderClosed) {
+		t.Fatalf("bayar manual dua kali harus ditolak: %v", err)
+	}
+}
