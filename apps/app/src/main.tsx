@@ -8,6 +8,7 @@ import Editor from './pages/Editor';
 import Guests from './pages/Guests';
 import Rsvp from './pages/Rsvp';
 import { Checkout, PayStatus } from './pages/Checkout';
+import { Orders } from './pages/Orders';
 import Admin from './pages/Admin';
 
 function Router() {
@@ -33,7 +34,7 @@ function Router() {
   // Draft (US-01): editor boleh dibuka tanpa login selama ada draft key di localStorage
   const draftOk = a === 'edit' && !!draftKeys.get(b);
   // Redirect ke login jika route butuh auth tapi belum login
-  const authRequired = (['', 'undanganku', 'tamu', 'rsvp', 'paket', 'admin'].includes(a) || (a === 'edit' && !draftOk));
+  const authRequired = (['', 'undanganku', 'tamu', 'rsvp', 'paket', 'pesanan', 'admin'].includes(a) || (a === 'edit' && !draftOk));
   if (authRequired && !user) { go('/masuk'); return null; }
   // Halaman undanganku khusus customer; staff diarahkan ke panel
   if (a === 'undanganku' && user && (user.role === 'admin' || user.role === 'superadmin')) { go('/admin'); return null; }
@@ -46,6 +47,7 @@ function Router() {
     case 'tamu': return <Guests id={b} />;
     case 'rsvp': return <Rsvp id={b} />;
     case 'paket': return <Checkout id={b} />;
+    case 'pesanan': return <Orders />;
     case 'bayar': return <PayStatus ref={b} />;
     case 'admin': return <Admin />;
     default: return <Home />;

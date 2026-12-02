@@ -111,6 +111,9 @@ Hanya callback yang terverifikasi yang bisa mengubah status undangan menjadi `ac
 2. **Checkout.** Sistem membuat `order` dengan harga yang dikunci, lalu memanggil API iPaymu (Redirect Payment) untuk QRIS, VA, e-wallet, retail (Alfamart/Indomaret), atau kartu. Status: `pending_payment`. Tagihan kedaluwarsa dalam 24 jam.
 3. **Callback pembayaran.** iPaymu memanggil `notifyUrl` di backend Go. Backend tidak langsung percaya isi callback: status dicek ulang lewat API cek transaksi iPaymu (request bertanda tangan HMAC-SHA256), nominal dan `reference_id` dicocokkan, lalu idempotency key diperiksa, lalu order ditandai `paid`. Status undangan berubah menjadi `active`, `expires_at` diisi sesuai paket, dan watermark hilang. Invoice dikirim via email dan WhatsApp.
 4. **Upgrade.** Pindah ke paket yang lebih tinggi cukup membayar selisihnya. Masa aktif mengikuti paket baru dan dihitung dari tanggal pembayaran pertama.
+4a. **Riwayat pesanan.** Halaman "Pesanan" di dashboard menampilkan semua tagihan pelanggan. Tagihan yang belum dibayar bisa dilanjutkan atau dibatalkan; tagihan kedaluwarsa menawarkan "Buat tagihan baru". Checkout memakai ulang tagihan pending yang masih berlaku untuk paket dan promo yang sama.
+4b. **Hapus undangan.** Undangan yang belum pernah dibayar kembali ke `draft` saat dihapus; yang pernah dibayar diarsipkan (status akhir, tidak bisa dibayar lagi). Tagihan pending ikut dibatalkan.
+4c. **Pembayaran untuk undangan yang sudah tidak bisa diaktifkan.** Order tetap tercatat lunas, undangan tidak berubah, kejadian dicatat sebagai `order.paid_invitation_closed` dan muncul di antrean refund admin.
 5. **Masa aktif habis.** H-14 dan H-3 pengingat dikirim. Setelah lewat, status menjadi `expired` dan halaman berubah menjadi kartu "Terima kasih" sederhana. Data disimpan 90 hari sebelum foto dihapus, kecuali diperpanjang.
 6. **Refund.** Uang dikembalikan penuh dalam 7 hari jika undangan belum pernah dibuka oleh lebih dari 20 tamu unik. Aturan ini tertulis jelas di halaman harga.
 
@@ -287,6 +290,7 @@ Struktur repo berupa monorepo (pnpm + Turborepo untuk frontend, `/server` untuk 
 - `GET/POST /invitations/{id}/guests`, `POST /invitations/{id}/guests/import`
 - `POST /public/{slug}/rsvp`, `POST /public/{slug}/wishes` (rate limit + Turnstile)
 - `POST /orders`, `POST /orders/{id}/upgrade`, `POST /webhooks/ipaymu`
+- `GET /orders` (riwayat pesanan pemilik), `POST /orders/{ref}/cancel` (batalkan tagihan pending), `GET /admin/refund-queue` (pembayaran masuk yang undangannya tidak bisa diaktifkan)
 - `GET /admin/orders`, `POST /admin/orders/{id}/refund`
 
 ## 8. Kebutuhan non-fungsional

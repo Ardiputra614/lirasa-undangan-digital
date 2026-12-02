@@ -12,13 +12,21 @@ export function Checkout({ id }: { id: string }) {
   const [promoRes, setPromoRes] = useState<{ discount: number; code: string } | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<{ reference_id: string; payment_url?: string; expires_at: string } | null>(null);
   useEffect(() => { api<Inv>('GET', `/invitations/${id}`).then((x) => { setInv(x); if (x.status === 'active') setPkg('signature'); }); }, [id]);
+  useEffect(() => {
+    if (!user) return;
+    api<{ orders: { reference_id: string; invitation_id: string; status: string; payment_url?: string; expires_at: string }[] }>('GET', '/orders')
+      .then((r) => setPending(r.orders.find((o) => o.invitation_id === id && o.status === 'pending' && o.payment_url && new Date(o.expires_at).getTime() > Date.now()) ?? null))
+      .catch(() => setPending(null));
+  }, [id, user]);
   if (!user) { go('/masuk'); return null; }
   if (!inv) return <Shell><Spinner /></Shell>;
 
   const active = inv.status === 'active';
   const sel = PACKAGES.find((p) => p.code === pkg)!;
   const upgradable = !active || RANK[pkg] > RANK[inv.package];
+  const archived = inv.status === 'archived';
   const price = !upgradable ? 0 : active ? sel.price - inv.package_spec.price : sel.price;
   const disc = promoRes?.discount ?? 0;
 
@@ -64,7 +72,16 @@ export function Checkout({ id }: { id: string }) {
             {disc > 0 && <div className="flex justify-between text-sage"><dt>Promo</dt><dd className="font-mono">−{rupiah(disc)}</dd></div>}
             <div className="flex justify-between border-t border-line pt-3 text-base font-semibold"><dt>Total</dt><dd className="font-mono">{rupiah(Math.max(0, price - disc))}</dd></div>
           </dl>
-          <Button variant="primary" className="w-full mt-5" disabled={busy || !upgradable} onClick={pay}>{busy ? 'Membuat tagihan…' : 'Bayar sekarang'}</Button>
+          {archived
+            ? <div className="mt-5"><Notice tone="error">Undangan ini sudah diarsipkan dan tidak bisa dibayar. Buat undangan baru untuk acara Anda.</Notice></div>
+            : <Button variant="primary" className="w-full mt-5" disabled={busy || !upgradable} onClick={pay}>{busy ? 'Membuat tagihan…' : 'Bayar sekarang'}</Button>}
+          {pending && !archived && (
+            <div className="mt-3 text-sm">
+              <Notice tone="muted">Anda punya tagihan yang belum dibayar, berlaku sampai {fmtDate(pending.expires_at)}.</Notice>
+              <Button className="w-full mt-2" onClick={() => (location.href = pending.payment_url!)}>Lanjutkan pembayaran</Button>
+              <a className="block text-center mt-2 text-accent underline underline-offset-4" href="/app/pesanan">Lihat semua pesanan</a>
+            </div>
+          )}
           {err && <div className="mt-3"><Notice tone="error">{err}</Notice></div>}
         </Card>
       </div>

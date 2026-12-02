@@ -183,7 +183,7 @@ func TestAmountMismatchRejected(t *testing.T) {
 func TestReferenceMismatchRejected(t *testing.T) {
 	svc, fk, _, _, inv := setup(t)
 	o1 := checkout(t, svc, inv, domain.PkgEsensial, "")
-	o2 := checkout(t, svc, inv, domain.PkgEsensial, "")
+	o2 := checkout(t, svc, inv, domain.PkgSignature, "") // paket berbeda: tagihan pending tidak dipakai ulang
 	fk.SetStatus(o1.GatewayRef, 1)
 	// penyerang memakai trx_id lunas milik order lain
 	if _, err := svc.Verify(context.Background(), o2.ReferenceID, o1.GatewayRef); !errors.Is(err, ErrRefMismatch) {
@@ -428,5 +428,95 @@ func TestHematQuotaAndStrictLink(t *testing.T) {
 	}
 	if _, err := is.AddGuest(ctx, got, "Lebih", "", "", 1); !errors.Is(err, invitation.ErrFeature) {
 		t.Fatalf("tamu ke-101 harus ditolak: %v", err)
+	}
+}
+
+func TestArchivedInvitationCannotCheckout(t *testing.T) {
+	svc, _, st, _, inv := setup(t)
+	if _, err := st.UpdateInvitation(context.Background(), inv.ID, func(i *domain.Invitation) error {
+		i.Status = domain.StatusArchived
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Checkout(context.Background(), CheckoutInput{InvitationID: inv.ID, Package: domain.PkgSignature}); !errors.Is(err, ErrArchived) {
+		t.Fatalf("undangan diarsipkan harus ditolak dengan ErrArchived, dapat: %v", err)
+	}
+}
+
+func TestPaidOrderForClosedInvitationIsRecordedNotActivated(t *testing.T) {
+	svc, _, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgSignature, "")
+	// Tagihan sudah dibuat, lalu undangan diarsipkan sebelum pembayaran masuk.
+	if _, err := st.UpdateInvitation(context.Background(), inv.ID, func(i *domain.Invitation) error {
+		i.Status = domain.StatusArchived
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.markPaid(context.Background(), o.ReferenceID, "TRX-1", svc.Now())
+	if !errors.Is(err, ErrPaidButClosed) {
+		t.Fatalf("harus ErrPaidButClosed, dapat: %v", err)
+	}
+	if got == nil || got.Status != domain.OrderPaid {
+		t.Fatalf("order harus tercatat lunas, dapat: %+v", got)
+	}
+	inv2, _ := st.GetInvitation(context.Background(), inv.ID)
+	if inv2.Status != domain.StatusArchived {
+		t.Fatalf("undangan diarsipkan tidak boleh berubah, status %s", inv2.Status)
+	}
+}
+
+func TestCheckoutReusesPendingBill(t *testing.T) {
+	svc, _, _, _, inv := setup(t)
+	o1 := checkout(t, svc, inv, domain.PkgSignature, "")
+	o2 := checkout(t, svc, inv, domain.PkgSignature, "")
+	if o1.ReferenceID != o2.ReferenceID {
+		t.Fatalf("tagihan pending harus dipakai ulang: %s vs %s", o1.ReferenceID, o2.ReferenceID)
+	}
+	o3 := checkout(t, svc, inv, domain.PkgEsensial, "")
+	if o3.ReferenceID == o1.ReferenceID {
+		t.Fatal("paket berbeda harus membuat tagihan baru")
+	}
+}
+
+func TestCheckoutDoesNotReuseExpiredBill(t *testing.T) {
+	svc, _, _, ck, inv := setup(t)
+	o1 := checkout(t, svc, inv, domain.PkgSignature, "")
+	ck.t = ck.t.Add(25 * time.Hour)
+	o2 := checkout(t, svc, inv, domain.PkgSignature, "")
+	if o1.ReferenceID == o2.ReferenceID {
+		t.Fatal("tagihan kedaluwarsa tidak boleh dipakai ulang")
+	}
+}
+
+func TestCancelOrderReturnsDraftAndBlocksPaid(t *testing.T) {
+	svc, _, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgSignature, "")
+	got, err := svc.CancelOrder(context.Background(), o.ReferenceID, "tes")
+	if err != nil || got.Status != domain.OrderExpired {
+		t.Fatalf("batal: %v %+v", err, got)
+	}
+	i, _ := st.GetInvitation(context.Background(), inv.ID)
+	if i.Status != domain.StatusDraft {
+		t.Fatalf("undangan harus kembali draft, dapat %s", i.Status)
+	}
+	if _, err := svc.CancelOrder(context.Background(), o.ReferenceID, "tes"); !errors.Is(err, ErrOrderClosed) {
+		t.Fatalf("batal dua kali harus ErrOrderClosed: %v", err)
+	}
+}
+
+func TestManualPayActivatesInvitation(t *testing.T) {
+	svc, _, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgSignature, "")
+	if _, err := svc.ManualPay(context.Background(), o.ReferenceID, "super@tes"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := st.GetInvitation(context.Background(), inv.ID)
+	if got.Status != domain.StatusActive {
+		t.Fatalf("bayar manual harus mengaktifkan undangan, dapat %s", got.Status)
+	}
+	if _, err := svc.ManualPay(context.Background(), o.ReferenceID, "super@tes"); !errors.Is(err, ErrOrderClosed) {
+		t.Fatalf("bayar manual dua kali harus ditolak: %v", err)
 	}
 }

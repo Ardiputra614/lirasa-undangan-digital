@@ -67,6 +67,8 @@ type Store interface {
 	GetOrderByRef(ctx context.Context, ref string) (*domain.Order, error)
 	UpdateOrder(ctx context.Context, ref string, fn func(*domain.Order) error) (*domain.Order, error)
 	ListOrders(ctx context.Context, status domain.OrderStatus) ([]domain.Order, error)
+	ListOrdersByInvitation(ctx context.Context, invitationID string) ([]domain.Order, error)
+	ListOrdersByUser(ctx context.Context, userID string) ([]domain.Order, error)
 	// InsertPaymentEvent mengembalikan inserted=false bila idempotency_key sudah pernah tercatat.
 	InsertPaymentEvent(ctx context.Context, e *domain.PaymentEvent) (inserted bool, err error)
 	UpdatePaymentEvent(ctx context.Context, key string, verified bool, note string) error

@@ -49,6 +49,7 @@ Kode verifikasi email tercetak di terminal selama SMTP belum diisi.
 |---|---|
 | `/` | website |
 | `/app/` | dashboard (masuk/daftar, editor, tamu, RSVP, bayar, admin) |
+| `/app/pesanan` | riwayat pesanan: lanjutkan, cek, atau batalkan tagihan yang belum dibayar |
 | `/demo-kawung-emas`, `/demo-mewah`, `/demo-botanikal` | contoh undangan |
 
 Opsi: `go run main.go -skip-build` (langsung jalan) · `go run main.go -build-only` (hanya build React).
@@ -97,6 +98,13 @@ Buat project di neon.tech, salin dua connection string (pooled dan direct) ke `.
 Tabel dibuat otomatis. Migrasi memakai tabel `goose_db_version` (kompatibel dengan `goose`) dan dikunci,
 jadi aman dijalankan berulang kali dan dari beberapa server sekaligus.
 
+### Perilaku pembayaran dan status undangan
+- **Bayar sekarang** memakai ulang tagihan pending yang masih berlaku (paket, jenis, dan promo sama), jadi tidak ada tagihan menggantung. Tagihan berlaku 24 jam.
+- **Batalkan tagihan** (`POST /api/v1/orders/{ref}/cancel`): hanya di database, belum membatalkan di iPaymu. Undangan yang belum pernah lunas kembali ke `draft`.
+- **Hapus undangan**: yang belum pernah dibayar kembali ke `draft`; yang pernah dibayar menjadi `archived` (status akhir, tidak bisa dibayar lagi). Tamu, RSVP, dan ucapan ikut terhapus; tagihan pending dibatalkan.
+- **Pembayaran untuk undangan yang tidak bisa diaktifkan** (mis. sudah diarsipkan): order tetap tercatat lunas, undangan tidak berubah, dan kasus muncul di `GET /api/v1/admin/refund-queue` untuk refund manual.
+- **Bayar manual** (superadmin, `POST /api/v1/admin/orders/{ref}/pay`): lewat jalur yang sama dengan iPaymu, undangan ikut aktif. Hanya untuk order pending.
+
 ## 5. Keamanan
 
 - Kata sandi disimpan dengan **bcrypt** (cost 12), minimal 8 karakter, dan tidak pernah dikirim ke browser.
@@ -118,5 +126,7 @@ packages/themes         tema undangan (Botanikal, Mewah, Kawung Emas)
 assets/ornamen-klasik/  file asli ornamen (sudah di Cloudinary tandang/klasik/)
 ```
 Panduan tema: `THEMES.md` · lisensi ornamen: `ORNAMEN.md`.
+
+Rilis perbaikan checkout: lihat `docs/CUTOVER-checkout-diarsipkan.md`.
 
 Tes: `go test ./...` (tambahkan `TANDANG_TEST_PG=postgres://…` untuk menguji store Postgres sungguhan).

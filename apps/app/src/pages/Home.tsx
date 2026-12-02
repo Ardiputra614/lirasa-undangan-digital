@@ -32,7 +32,7 @@ export function Home() {
                     : <Button size="sm" variant="primary" onClick={() => go(`/paket/${inv.id}`)}>Aktifkan</Button>}
                   {inv.status !== 'active' && (
                     <Button size="sm" variant="danger" onClick={async () => {
-                      if (!confirm('Hapus undangan ini secara permanen?')) return;
+                      if (!confirm('Hapus undangan ini? Daftar tamu, RSVP, dan ucapan ikut terhapus, dan tagihan yang belum dibayar dibatalkan.')) return;
                       try { await api('DELETE', `/invitations/${inv.id}`); setList((l) => (l ?? []).filter((x) => x.id !== inv.id)); }
                       catch (e) { alert((e as Error).message); }
                     }}>Hapus</Button>
