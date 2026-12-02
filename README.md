@@ -88,6 +88,8 @@ Bila bayar gagal dengan log `iPaymu gagal membuat tagihan ... 401 unauthorized s
 ```bash
 scripts/cek-ipaymu.sh /path/ke/.env production
 ```
+Catatan: body permintaan ke iPaymu dikirim tanpa escape HTML (`&` tetap `&`, bukan `\u0026`); escape itu membuat iPaymu menolak tanda tangan bila nama pasangan memuat "&".
+
 Skrip mengirim permintaan cek saldo bertanda tangan memakai VA dan API key dari `.env` (kunci tidak dicetak). HTTP 200 berarti kredensial benar; 401 berarti VA atau API key salah, atau akun belum aktif untuk API.
 
 ### Gmail SMTP (kode verifikasi)
