@@ -102,6 +102,7 @@ jadi aman dijalankan berulang kali dan dari beberapa server sekaligus.
 - **Bayar sekarang** memakai ulang tagihan pending yang masih berlaku (paket, jenis, dan promo sama), jadi tidak ada tagihan menggantung. Tagihan berlaku 24 jam.
 - **Batalkan tagihan** (`POST /api/v1/orders/{ref}/cancel`): hanya di database, belum membatalkan di iPaymu. Undangan yang belum pernah lunas kembali ke `draft`.
 - **Hapus undangan**: undangan hilang dari daftar (status `archived`, slug dibebaskan). Tamu, RSVP, dan ucapan ikut terhapus; tagihan pending dibatalkan. Undangan yang pernah dibayar atau sudah dibersihkan sistem juga tidak tampil di daftar.
+- Migrasi `00012` mengarsipkan draft lama yang kontennya sudah kosong (sisa hapus versi sebelumnya) supaya tidak tampil lagi.
 - **Membuat undangan wajib login.** Draft anonim dan penyimpanan draft di browser sudah dihapus; `POST /api/v1/invitations` mengembalikan 401 bila belum masuk.
 - **Bayar lagi**: dari halaman Pesanan atau status pembayaran, tagihan dibuat ulang dengan paket yang sama dan langsung diarahkan ke halaman pembayaran iPaymu (tanpa memilih paket lagi).
 - **Pembayaran untuk undangan yang tidak bisa diaktifkan** (mis. sudah diarsipkan): order tetap tercatat lunas, undangan tidak berubah, dan kasus muncul di `GET /api/v1/admin/refund-queue` untuk refund manual.
