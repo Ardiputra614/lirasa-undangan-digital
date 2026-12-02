@@ -1,7 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect } from 'react';
 import { AuthProvider, usePath, useAuth, Spinner, go } from './ui';
-import { draftKeys } from './api';
 import Login from './pages/Login';
 import { Home, ThemePick } from './pages/Home';
 import Editor from './pages/Editor';
@@ -31,10 +30,8 @@ function Router() {
   // Tunggu auth check selesai sebelum render route apapun
   if (loading) return <Spinner />;
 
-  // Draft (US-01): editor boleh dibuka tanpa login selama ada draft key di localStorage
-  const draftOk = a === 'edit' && !!draftKeys.get(b);
   // Redirect ke login jika route butuh auth tapi belum login
-  const authRequired = (['', 'undanganku', 'tamu', 'rsvp', 'paket', 'pesanan', 'admin'].includes(a) || (a === 'edit' && !draftOk));
+  const authRequired = (['', 'undanganku', 'tamu', 'rsvp', 'paket', 'pesanan', 'admin'].includes(a) || a === 'edit');
   if (authRequired && !user) { go('/masuk'); return null; }
   // Halaman undanganku khusus customer; staff diarahkan ke panel
   if (a === 'undanganku' && user && (user.role === 'admin' || user.role === 'superadmin')) { go('/admin'); return null; }
