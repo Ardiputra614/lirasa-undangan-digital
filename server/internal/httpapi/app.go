@@ -207,7 +207,7 @@ func (a *App) fail(w http.ResponseWriter, err error) {
 		errors.Is(err, domain.ErrTooLong), errors.Is(err, domain.ErrPromoInvalid), errors.Is(err, domain.ErrNotUpgrade),
 		errors.Is(err, invitation.ErrFeature), errors.Is(err, invitation.ErrUnknownTheme), errors.Is(err, payment.ErrBadPackage),
 		errors.Is(err, auth.ErrBadPhone), errors.Is(err, auth.ErrInvalidCode), errors.Is(err, auth.ErrBadEmail), errors.Is(err, auth.ErrBadToken),
-		errors.Is(err, payment.ErrRefundDenied), errors.Is(err, domain.ErrInvalidTransition), errors.Is(err, domain.ErrTheme):
+		errors.Is(err, payment.ErrRefundDenied), errors.Is(err, payment.ErrArchived), errors.Is(err, payment.ErrPaidButClosed), errors.Is(err, payment.ErrOrderClosed), errors.Is(err, domain.ErrInvalidTransition), errors.Is(err, domain.ErrTheme):
 		writeErr(w, 422, err.Error())
 	case errors.Is(err, invitation.ErrNeedLink), errors.Is(err, invitation.ErrCaptcha), errors.Is(err, invitation.ErrNotOpen):
 		writeErr(w, 403, err.Error())

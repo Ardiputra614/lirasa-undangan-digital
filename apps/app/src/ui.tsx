@@ -87,6 +87,7 @@ export function Shell({ children, wide, title, actions, crumbs }: { children: Re
             {user?.role !== 'superadmin' && (
               <>
                 <a href="/app/" className="hover:text-ink">Undangan saya</a>
+                <a href="/app/pesanan" className="hover:text-ink">Pesanan</a>
                 <a href="/app/tema" className="hover:text-ink">Tema</a>
               </>
             )}
