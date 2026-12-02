@@ -520,3 +520,24 @@ func TestManualPayActivatesInvitation(t *testing.T) {
 		t.Fatalf("bayar manual dua kali harus ditolak: %v", err)
 	}
 }
+
+func TestGatewayFailureCancelsOrderAndReturnsErrGateway(t *testing.T) {
+	svc, fk, st, _, inv := setup(t)
+	fk.FailCreate = errors.New("ipaymu 500")
+	_, err := svc.Checkout(context.Background(), CheckoutInput{InvitationID: inv.ID, Package: domain.PkgSignature})
+	if !errors.Is(err, ErrGateway) {
+		t.Fatalf("harus ErrGateway: %v", err)
+	}
+	pend, _ := st.ListOrders(context.Background(), domain.OrderPending)
+	if len(pend) != 0 {
+		t.Fatalf("tidak boleh ada tagihan pending menggantung: %d", len(pend))
+	}
+	got, _ := st.GetInvitation(context.Background(), inv.ID)
+	if got.Status != domain.StatusDraft {
+		t.Fatalf("undangan harus kembali draft, dapat %s", got.Status)
+	}
+	fk.FailCreate = nil
+	if _, err := svc.Checkout(context.Background(), CheckoutInput{InvitationID: inv.ID, Package: domain.PkgSignature}); err != nil {
+		t.Fatalf("coba lagi harus berhasil: %v", err)
+	}
+}
