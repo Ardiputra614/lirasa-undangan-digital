@@ -34,10 +34,11 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/auth/resend", a.authResend)
 	m.HandleFunc("POST /api/v1/auth/forgot", a.authForgot)
 	m.HandleFunc("POST /api/v1/auth/reset", a.authReset)
-	m.HandleFunc("POST /api/v1/auth/logout", a.withUser(func(w http.ResponseWriter, r *http.Request) {
+	// Logout tidak lewat pemeriksaan CSRF: efeknya hanya menghapus cookie milik sendiri, dan harus selalu berhasil.
+	m.HandleFunc("POST /api/v1/auth/logout", func(w http.ResponseWriter, r *http.Request) {
 		a.Sessions.Clear(w)
 		writeJSON(w, 200, map[string]bool{"ok": true})
-	}))
+	})
 	m.HandleFunc("GET /api/v1/me", a.withUser(a.me))
 
 	m.HandleFunc("GET /api/v1/packages", a.packages)
