@@ -261,9 +261,17 @@ func (s *Sessions) Issue(w http.ResponseWriter, userID string) {
 	http.SetCookie(w, &cc)
 }
 
+// Clear menghapus cookie sesi dan CSRF. Atribut Domain dan Secure harus sama dengan saat Issue,
+// kalau tidak browser menganggapnya cookie lain dan cookie lama tidak terhapus.
 func (s *Sessions) Clear(w http.ResponseWriter) {
 	for _, n := range []string{SessionCookie, CSRFCookie} {
-		http.SetCookie(w, &http.Cookie{Name: n, Value: "", Path: "/", MaxAge: -1, HttpOnly: n == SessionCookie, SameSite: http.SameSiteLaxMode})
+		c := http.Cookie{Name: n, Value: "", Path: "/", MaxAge: -1, Expires: time.Unix(0, 0), HttpOnly: n == SessionCookie, Secure: s.Secure, SameSite: http.SameSiteLaxMode}
+		http.SetCookie(w, &c)
+		if s.CookieDomain != "" {
+			cd := c
+			cd.Domain = s.CookieDomain
+			http.SetCookie(w, &cd)
+		}
 	}
 }
 

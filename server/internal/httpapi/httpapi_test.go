@@ -422,3 +422,22 @@ func TestOrderHistoryCancelAndRefundQueue(t *testing.T) {
 		t.Fatalf("admin boleh lihat antrean: %d", w.Code)
 	}
 }
+
+func TestLogoutAlwaysClearsCookiesEvenWithBadCSRF(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "keluar@contoh.id", domain.RoleCustomer)
+	c.csrf = "token-salah"
+	w := c.do("POST", "/api/v1/auth/logout", `{}`)
+	if w.Code != 200 {
+		t.Fatalf("logout harus 200 walau CSRF salah: %d %s", w.Code, w.Body)
+	}
+	cleared := 0
+	for _, ck := range w.Result().Cookies() {
+		if ck.MaxAge < 0 {
+			cleared++
+		}
+	}
+	if cleared < 2 {
+		t.Fatalf("cookie sesi dan CSRF harus dihapus, terhapus %d", cleared)
+	}
+}
