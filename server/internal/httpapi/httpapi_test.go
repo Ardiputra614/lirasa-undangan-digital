@@ -458,3 +458,28 @@ func TestLogoutAlwaysClearsCookiesEvenWithBadCSRF(t *testing.T) {
 		t.Fatalf("cookie sesi dan CSRF harus dihapus, terhapus %d", cleared)
 	}
 }
+
+func TestDeleteInvitationRemovesUnpaidOrdersKeepsPaid(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "bersih@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature"}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	ctx := context.Background()
+	paid := &domain.Order{ReferenceID: "TDG-PAID-1", InvitationID: inv.ID, UserID: res.Order.UserID, Package: domain.PkgSignature, Kind: "new", Amount: 1, Status: domain.OrderPaid, ExpiresAt: time.Now()}
+	if err := st.CreateOrder(ctx, paid); err != nil {
+		t.Fatal(err)
+	}
+	if w := c.do("DELETE", "/api/v1/invitations/"+inv.ID, ""); w.Code != 200 {
+		t.Fatalf("hapus: %d %s", w.Code, w.Body)
+	}
+	if _, err := st.GetOrderByRef(ctx, res.Order.ReferenceID); err == nil {
+		t.Fatal("order pending harus ikut terhapus")
+	}
+	if _, err := st.GetOrderByRef(ctx, "TDG-PAID-1"); err != nil {
+		t.Fatalf("order lunas harus tetap ada: %v", err)
+	}
+}
