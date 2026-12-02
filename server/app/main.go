@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -129,7 +130,7 @@ func Run() {
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
-		log.Info("Lirasa API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode)
+		log.Info("Lirasa API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode, "revisi", buildRevision())
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Error("server", "err", err)
 			os.Exit(1)
@@ -142,3 +143,27 @@ func Run() {
 }
 
 var _ = store.ErrNotFound
+
+// buildRevision: commit git yang tertanam saat build, supaya jelas versi mana yang sedang berjalan.
+func buildRevision() string {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "tidak diketahui"
+	}
+	rev, dirty := "tidak diketahui", ""
+	for _, kv := range bi.Settings {
+		switch kv.Key {
+		case "vcs.revision":
+			if len(kv.Value) > 8 {
+				rev = kv.Value[:8]
+			} else {
+				rev = kv.Value
+			}
+		case "vcs.modified":
+			if kv.Value == "true" {
+				dirty = "+lokal"
+			}
+		}
+	}
+	return rev + dirty
+}
