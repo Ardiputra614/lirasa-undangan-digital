@@ -201,6 +201,7 @@ func TestWebhookEndToEnd(t *testing.T) {
 	post := func() int {
 		r := httptest.NewRequest("POST", "/api/v1/webhooks/ipaymu", strings.NewReader(cb))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("X-Signature", payment.Sign("POST", "", []byte(cb), a.Cfg.IPaymuAPIKey))
 		w := httptest.NewRecorder()
 		a.Handler().ServeHTTP(w, r)
 		return w.Code
@@ -342,5 +343,82 @@ func TestThemeOrnaments(t *testing.T) {
 	a.Handler().ServeHTTP(pw, httptest.NewRequest("GET", "/"+inv.Slug, nil))
 	if !strings.Contains(pw.Body.String(), `"ornaments":{"cover_main":"https://res.cloudinary.com/demo/`) || !strings.Contains(pw.Body.String(), `rel="preload" as="image"`) {
 		t.Fatal("ornamen foto harus dikirim ke halaman publik dan di-preload")
+	}
+}
+
+func TestDeleteNeverPaidInvitationReturnsToDraft(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "hapus@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	if w := c.do("DELETE", "/api/v1/invitations/"+inv.ID, ""); w.Code != 200 {
+		t.Fatalf("hapus: %d %s", w.Code, w.Body)
+	}
+	got, _ := st.GetInvitation(context.Background(), inv.ID)
+	if got.Status != domain.StatusDraft {
+		t.Fatalf("belum pernah dibayar harus kembali ke draft, dapat %s", got.Status)
+	}
+}
+
+func TestDeletePaidInvitationIsArchived(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "arsip@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	paid := time.Now()
+	_, _ = st.UpdateInvitation(context.Background(), inv.ID, func(i *domain.Invitation) error {
+		i.Status = domain.StatusExpired
+		i.FirstPaidAt = &paid
+		return nil
+	})
+	if w := c.do("DELETE", "/api/v1/invitations/"+inv.ID, ""); w.Code != 200 {
+		t.Fatalf("hapus: %d %s", w.Code, w.Body)
+	}
+	got, _ := st.GetInvitation(context.Background(), inv.ID)
+	if got.Status != domain.StatusArchived {
+		t.Fatalf("pernah dibayar harus diarsipkan, dapat %s", got.Status)
+	}
+}
+
+func TestOrderHistoryCancelAndRefundQueue(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "riwayat@contoh.id", domain.RoleCustomer)
+	other := a.as(t, st, "lain@contoh.id", domain.RoleCustomer)
+	adm := a.as(t, st, "adm@contoh.id", domain.RoleAdmin)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature"}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+
+	var list struct{ Orders []domain.Order }
+	w = c.do("GET", "/api/v1/orders", "")
+	_ = json.Unmarshal(w.Body.Bytes(), &list)
+	if w.Code != 200 || len(list.Orders) != 1 {
+		t.Fatalf("riwayat: %d %s", w.Code, w.Body)
+	}
+	w = other.do("GET", "/api/v1/orders", "")
+	list.Orders = nil
+	_ = json.Unmarshal(w.Body.Bytes(), &list)
+	if len(list.Orders) != 0 {
+		t.Fatal("riwayat tidak boleh bocor ke pengguna lain")
+	}
+	if w := other.do("POST", "/api/v1/orders/"+res.Order.ReferenceID+"/cancel", `{}`); w.Code != 403 {
+		t.Fatalf("batal order orang lain harus 403: %d", w.Code)
+	}
+	if w := c.do("POST", "/api/v1/orders/"+res.Order.ReferenceID+"/cancel", `{}`); w.Code != 200 {
+		t.Fatalf("batal: %d %s", w.Code, w.Body)
+	}
+	if w := c.do("POST", "/api/v1/orders/"+res.Order.ReferenceID+"/cancel", `{}`); w.Code != 422 {
+		t.Fatalf("batal ulang harus 422: %d", w.Code)
+	}
+	if w := c.do("GET", "/api/v1/admin/refund-queue", ""); w.Code != 403 {
+		t.Fatalf("antrean refund khusus staf: %d", w.Code)
+	}
+	if w := adm.do("GET", "/api/v1/admin/refund-queue", ""); w.Code != 200 {
+		t.Fatalf("admin boleh lihat antrean: %d", w.Code)
 	}
 }

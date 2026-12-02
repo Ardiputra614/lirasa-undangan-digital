@@ -465,6 +465,24 @@ func (s *Postgres) ListOrders(ctx context.Context, st domain.OrderStatus) ([]dom
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Order, error) { o, err := scanOrder(r); return *o, err })
 }
 
+func (s *Postgres) ListOrdersByInvitation(ctx context.Context, invitationID string) ([]domain.Order, error) {
+	rows, err := s.P.Query(ctx, `SELECT `+orderCols+` FROM orders o LEFT JOIN promo_codes p ON p.id=o.promo_id WHERE o.invitation_id = $1::uuid ORDER BY o.created_at DESC LIMIT 200`, invitationID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Order, error) { o, err := scanOrder(r); return *o, err })
+}
+
+func (s *Postgres) ListOrdersByUser(ctx context.Context, userID string) ([]domain.Order, error) {
+	rows, err := s.P.Query(ctx, `SELECT `+orderCols+` FROM orders o LEFT JOIN promo_codes p ON p.id=o.promo_id
+		WHERE o.user_id = $1::uuid OR o.invitation_id IN (SELECT id FROM invitations WHERE user_id = $1::uuid)
+		ORDER BY o.created_at DESC LIMIT 200`, userID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Order, error) { o, err := scanOrder(r); return *o, err })
+}
+
 func (s *Postgres) InsertPaymentEvent(ctx context.Context, e *domain.PaymentEvent) (bool, error) {
 	t, err := s.P.Exec(ctx, `INSERT INTO payment_events (order_id, idempotency_key, payload, verified, note)
 		VALUES ((SELECT id FROM orders WHERE reference_id=$1), $2, $3, $4, $5) ON CONFLICT (idempotency_key) DO NOTHING`,

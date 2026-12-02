@@ -515,6 +515,37 @@ func (m *Memory) UpdateOrder(_ context.Context, ref string, fn func(*domain.Orde
 	return cp(c), nil
 }
 
+func (m *Memory) ListOrdersByInvitation(_ context.Context, invitationID string) ([]domain.Order, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []domain.Order
+	for _, o := range m.orders {
+		if o.InvitationID == invitationID {
+			out = append(out, *o)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
+// ListOrdersByUser: order milik pengguna, baik yang dicatat dengan user_id maupun lewat undangan miliknya.
+func (m *Memory) ListOrdersByUser(_ context.Context, userID string) ([]domain.Order, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []domain.Order
+	for _, o := range m.orders {
+		owner := o.UserID
+		if inv, ok := m.invs[o.InvitationID]; ok && owner == "" {
+			owner = inv.UserID
+		}
+		if owner == userID {
+			out = append(out, *o)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
 func (m *Memory) ListOrders(_ context.Context, status domain.OrderStatus) ([]domain.Order, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
