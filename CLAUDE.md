@@ -15,3 +15,4 @@ Aturan:
 - Teks UI dalam Bahasa Indonesia sesuai design-system/README.md. Tanpa emoji, tanpa gradien ungu, tanpa font Inter/Poppins untuk judul.
 - Ornamen bunga boleh (permintaan pemilik produk), tapi berupa SVG gambar tangan, bukan PNG; tanpa kelopak jatuh; semua animasi mati saat prefers-reduced-motion.
 - Tulis test untuk logika pembayaran, status undangan, RSVP, role, dan registry tema.
+- Setiap perubahan fitur wajib memperbarui README.md (dan PRD.md bila alur bisnis berubah) pada commit yang sama.
