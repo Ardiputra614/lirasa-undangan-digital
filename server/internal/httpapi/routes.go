@@ -50,7 +50,7 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("DELETE /api/v1/admin/themes/{slug}", a.requireSuperadmin(a.adminDeleteTheme))
 
 	// Undangan & editor
-	m.HandleFunc("POST /api/v1/invitations", a.withUser(a.createInvitation))
+	m.HandleFunc("POST /api/v1/invitations", a.requireUser(a.createInvitation))
 	m.HandleFunc("GET /api/v1/invitations", a.requireUser(a.listInvitations))
 	m.HandleFunc("GET /api/v1/invitations/{id}", a.withUser(a.getInvitation))
 	m.HandleFunc("PATCH /api/v1/invitations/{id}", a.withUser(a.patchInvitation))
@@ -208,18 +208,10 @@ func (a *App) createInvitation(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 429, "terlalu banyak draft dari jaringan ini")
 		return
 	}
-	uid := ""
-	if u := currentUser(r); u != nil {
-		uid = u.ID
-	}
-	inv, err := a.Inv.CreateFromTheme(r.Context(), in.Theme, uid)
+	inv, err := a.Inv.CreateFromTheme(r.Context(), in.Theme, currentUser(r).ID)
 	if err != nil {
 		a.fail(w, err)
 		return
-	}
-	if uid == "" {
-		key := invitation.GuestToken() + invitation.GuestToken()
-		inv, _ = a.Store.UpdateInvitation(r.Context(), inv.ID, func(i *domain.Invitation) error { i.DraftKey = key; return nil })
 	}
 	writeJSON(w, 201, a.view(inv, true))
 }
@@ -232,6 +224,9 @@ func (a *App) listInvitations(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]invView, 0, len(list))
 	for i := range list {
+		if list[i].Status == domain.StatusArchived { // dihapus pengguna atau sudah dibersihkan sistem
+			continue
+		}
 		out = append(out, a.view(&list[i], false))
 	}
 	writeJSON(w, 200, map[string]any{"invitations": out})
@@ -352,14 +347,8 @@ func (a *App) deleteInvitation(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	_, _ = a.Store.UpdateInvitation(r.Context(), inv.ID, func(i *domain.Invitation) error {
-		if i.FirstPaidAt == nil {
-			// Belum pernah dibayar: kembali ke draft dan bisa diaktifkan lagi lewat checkout.
-			i.Status = domain.StatusDraft
-			return nil
-		}
-		// Pernah aktif lalu kedaluwarsa atau dihapus: diarsipkan, slug dibebaskan.
-		i.Status = domain.StatusArchived
-		i.Slug = i.ID
+		i.Status = domain.StatusArchived // tidak tampil lagi di daftar pengguna
+		i.Slug = i.ID                    // bebaskan slug agar bisa dipakai ulang
 		i.DraftKey = ""
 		return nil
 	})

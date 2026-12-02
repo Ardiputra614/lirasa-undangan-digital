@@ -1,17 +1,6 @@
 import { useState } from 'react';
-import { ApiError, api, draftKeys } from '../api';
+import { ApiError, api } from '../api';
 import { Button, Field, Input, Notice, Wordmark, go, useAuth } from '../ui';
-
-// Klaim draft yang dibuat sebelum login (US-01: login diminta saat menyimpan pertama kali).
-export async function claimPendingDraft() {
-  let id = '';
-  try { id = localStorage.getItem('tg_pending_draft') ?? ''; } catch { /* */ }
-  if (!id) return null;
-  try { await api('POST', `/invitations/${id}/claim`, {}, id); } catch { /* sudah diklaim */ }
-  draftKeys.del(id);
-  try { localStorage.removeItem('tg_pending_draft'); } catch { /* */ }
-  return id;
-}
 
 type Step = 'masuk' | 'daftar' | 'verifikasi' | 'lupa' | 'reset';
 
@@ -27,7 +16,7 @@ export default function Login() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const done = async () => { await refresh(); const id = await claimPendingDraft(); go(id ? `/edit/${id}` : '/'); };
+  const done = async () => { await refresh(); go('/'); };
   const to = (s: Step, msg = '') => { setStep(s); setErr(''); setInfo(msg); setCode(''); };
   const run = (fn: () => Promise<void>) => async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setBusy(true);
