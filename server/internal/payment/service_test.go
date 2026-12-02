@@ -595,3 +595,27 @@ func TestIPaymuCreateRedirectDoesNotEscapeAmpersand(t *testing.T) {
 		t.Fatal("tanda tangan harus dihitung dari byte yang sama dengan yang dikirim")
 	}
 }
+
+func TestIPaymuCreateRedirectBodyShapeAndWIBTimestamp(t *testing.T) {
+	var gotBody []byte
+	var gotTS string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotBody, _ = io.ReadAll(r.Body)
+		gotTS = r.Header.Get("timestamp")
+		io.WriteString(w, `{"Status":200,"Message":"success","Data":{"SessionID":"S1","Url":"https://pay.example/x"}}`)
+	}))
+	defer srv.Close()
+	c := NewIPaymu("VA1", "KEY1", true)
+	c.BaseURL = srv.URL
+	c.Now = func() time.Time { return time.Date(2026, 12, 2, 15, 30, 0, 0, time.UTC) }
+	if _, err := c.CreateRedirect(context.Background(), RedirectRequest{ReferenceID: "TDG-1", Product: "P", Amount: 249000, BuyerName: "A", BuyerEmail: "a@b.id", ExpiredHours: 24}); err != nil {
+		t.Fatal(err)
+	}
+	if gotTS != "20261202223000" {
+		t.Fatalf("timestamp harus WIB (UTC+7), dapat %s", gotTS)
+	}
+	want := `{"product":["P"],"qty":[1],"price":[249000],"returnUrl":"","cancelUrl":"","notifyUrl":"","referenceId":"TDG-1","buyerName":"A","buyerEmail":"a@b.id","expired":24,"expiredType":"hours"}`
+	if string(gotBody) != want {
+		t.Fatalf("bentuk body berubah:\n got %s\nwant %s", gotBody, want)
+	}
+}
