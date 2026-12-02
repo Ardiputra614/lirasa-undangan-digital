@@ -159,6 +159,7 @@ export default function Editor({ id }: { id: string }) {
 
   if (loadErr) return <Shell><Notice tone="error">{loadErr}</Notice></Shell>;
   if (!inv || !c || !themes) return <Shell><Spinner /></Shell>;
+  if (inv.status === 'archived' || Object.keys(c).length === 0) return <Shell><Notice tone="error">Undangan ini sudah dihapus dan tidak bisa diedit. <a className="underline" href="/app/tema">Buat undangan baru</a>.</Notice></Shell>;
   const th = themes.find((t) => t.slug === theme);
   const pal = th?.palettes.find((p) => p.key === palette) ?? th?.palettes[0];
 
