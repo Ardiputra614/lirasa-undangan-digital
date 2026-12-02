@@ -110,6 +110,7 @@ jadi aman dijalankan berulang kali dan dari beberapa server sekaligus.
 - Kata sandi disimpan dengan **bcrypt** (cost 12), minimal 8 karakter, dan tidak pernah dikirim ke browser.
 - Kode email 6 digit: disimpan sebagai HMAC, berlaku 15 menit, sekali pakai, maksimal 5 kali salah.
 - Login, daftar, dan reset dibatasi per IP dan per email (rate limit), dengan respons yang sama untuk email terdaftar maupun tidak.
+- Logout selalu menghapus cookie sesi dan CSRF (termasuk bila `COOKIE_DOMAIN` diisi, dan tanpa pemeriksaan CSRF).
 - Sesi memakai cookie HttpOnly bertanda tangan + CSRF token. Nomor HP tamu dienkripsi AES-GCM.
 - Image Docker: distroless, non-root, tanpa shell.
 
