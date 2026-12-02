@@ -95,3 +95,22 @@ func TestSessionAndCSRF(t *testing.T) {
 		t.Fatal("cookie palsu diterima")
 	}
 }
+
+func TestClearMatchesIssueCookieAttributes(t *testing.T) {
+	s := &Sessions{Secret: []byte("rahasia-uji-rahasia-uji-rahasia!"), Secure: true, CookieDomain: "lirasa.arvepos.com", Now: time.Now}
+	issued := httptest.NewRecorder()
+	s.Issue(issued, "u1")
+	cleared := httptest.NewRecorder()
+	s.Clear(cleared)
+	for _, ic := range issued.Result().Cookies() {
+		found := false
+		for _, cc := range cleared.Result().Cookies() {
+			if cc.Name == ic.Name && cc.Domain == ic.Domain && cc.Path == ic.Path && cc.MaxAge < 0 {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("cookie %s (domain %q) tidak terhapus oleh Clear", ic.Name, ic.Domain)
+		}
+	}
+}
