@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -53,6 +52,24 @@ type Transaction struct {
 
 func (t *Transaction) IsPaid() bool    { return t.Status == 1 || t.Status == 6 }
 func (t *Transaction) IsExpired() bool { return t.Status == -2 }
+
+var wib = time.FixedZone("WIB", 7*3600)
+
+// paymentBody: urutan field tetap dan qty/price bertipe angka, mengikuti klien iPaymu yang sudah terbukti di arvepos.
+type paymentBody struct {
+	Product     []string `json:"product"`
+	Qty         []int    `json:"qty"`
+	Price       []int    `json:"price"`
+	ReturnURL   string   `json:"returnUrl"`
+	CancelURL   string   `json:"cancelUrl"`
+	NotifyURL   string   `json:"notifyUrl"`
+	ReferenceID string   `json:"referenceId"`
+	BuyerName   string   `json:"buyerName"`
+	BuyerEmail  string   `json:"buyerEmail"`
+	BuyerPhone  string   `json:"buyerPhone,omitempty"`
+	Expired     int      `json:"expired"`
+	ExpiredType string   `json:"expiredType"`
+}
 
 type IPaymu struct {
 	VA      string
@@ -99,7 +116,9 @@ func (c *IPaymu) post(ctx context.Context, path string, payload any, out any) er
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("va", c.VA)
 	req.Header.Set("signature", Sign("POST", c.VA, body, c.APIKey))
-	req.Header.Set("timestamp", c.Now().Format("20060102150405"))
+	req.Header.Set("Accept", "application/json")
+	// Timestamp memakai WIB (UTC+7), sama dengan klien iPaymu di proyek arvepos yang sudah berjalan di produksi.
+	req.Header.Set("timestamp", c.Now().In(wib).Format("20060102150405"))
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		return err
@@ -113,19 +132,11 @@ func (c *IPaymu) post(ctx context.Context, path string, payload any, out any) er
 }
 
 func (c *IPaymu) CreateRedirect(ctx context.Context, r RedirectRequest) (*RedirectResult, error) {
-	payload := map[string]any{
-		"product":     []string{r.Product},
-		"qty":         []string{"1"},
-		"price":       []string{strconv.Itoa(r.Amount)},
-		"referenceId": r.ReferenceID,
-		"returnUrl":   r.ReturnURL,
-		"cancelUrl":   r.CancelURL,
-		"notifyUrl":   r.NotifyURL,
-		"buyerName":   r.BuyerName,
-		"buyerEmail":  r.BuyerEmail,
-		"buyerPhone":  r.BuyerPhone,
-		"expired":     r.ExpiredHours,
-		"expiredType": "hours",
+	payload := paymentBody{
+		Product: []string{r.Product}, Qty: []int{1}, Price: []int{r.Amount},
+		ReturnURL: r.ReturnURL, CancelURL: r.CancelURL, NotifyURL: r.NotifyURL, ReferenceID: r.ReferenceID,
+		BuyerName: r.BuyerName, BuyerEmail: r.BuyerEmail, BuyerPhone: r.BuyerPhone,
+		Expired: r.ExpiredHours, ExpiredType: "hours",
 	}
 	var res struct {
 		Status  int    `json:"Status"`
