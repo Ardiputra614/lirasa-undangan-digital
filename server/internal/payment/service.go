@@ -53,6 +53,8 @@ var (
 	ErrOrderClosed    = errors.New("order sudah tidak pending")
 	ErrRefundDenied   = errors.New("refund tidak memenuhi syarat")
 	ErrBadPackage     = errors.New("paket tidak valid")
+	ErrArchived       = errors.New("undangan sudah diarsipkan dan tidak bisa dibayar; buat undangan baru")
+	ErrPaidButClosed  = errors.New("pembayaran diterima, tetapi undangan tidak bisa diaktifkan; tim akan menghubungi Anda untuk refund")
 )
 
 func (s *Service) lock(ref string) func() {
@@ -79,12 +81,46 @@ type CheckoutInput struct {
 	BuyerPhone   string
 }
 
+// reusablePending mengembalikan tagihan pending yang masih berlaku dan punya link pembayaran, atau nil.
+func (s *Service) reusablePending(ctx context.Context, invID, kind string, pkg domain.Package, promo string, now time.Time) (*domain.Order, error) {
+	list, err := s.Store.ListOrdersByInvitation(ctx, invID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		o := list[i]
+		if o.Status == domain.OrderPending && o.Kind == kind && o.Package == pkg && o.PaymentURL != "" &&
+			o.PromoCode == strings.ToUpper(promo) && o.ExpiresAt.After(now) {
+			return &o, nil
+		}
+	}
+	return nil, nil
+}
+
+// CancelOrder membatalkan tagihan yang masih pending. Undangan yang belum pernah lunas kembali ke draft.
+// Pembatalan di sisi iPaymu belum dilakukan; tagihan yang sudah dibayar tetap ditolak (ErrOrderClosed).
+func (s *Service) CancelOrder(ctx context.Context, ref, actor string) (*domain.Order, error) {
+	o, err := s.Store.GetOrderByRef(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.expireOrder(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: actor, Action: "order.cancelled", Target: ref, Diff: "{}"})
+	return out, nil
+}
+
 // Checkout membuat order dengan harga terkunci lalu meminta URL pembayaran ke iPaymu.
 func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, error) {
 	now := s.Now()
 	inv, err := s.Store.GetInvitation(ctx, in.InvitationID)
 	if err != nil {
 		return nil, err
+	}
+	if inv.Status == domain.StatusArchived {
+		return nil, ErrArchived
 	}
 	kind := in.Kind
 	var price int
@@ -125,6 +161,12 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		}
 	}
 
+	// Pakai ulang tagihan yang masih berlaku untuk paket, jenis, dan promo yang sama, supaya tidak ada tagihan menggantung.
+	if reuse, err := s.reusablePending(ctx, inv.ID, kind, pkg, in.PromoCode, now); err != nil {
+		return nil, err
+	} else if reuse != nil {
+		return reuse, nil
+	}
 	discount := 0
 	if in.PromoCode != "" {
 		p, err := s.Store.GetPromo(ctx, in.PromoCode)
@@ -309,6 +351,14 @@ func (s *Service) markPaid(ctx context.Context, ref, gatewayRef string, paidAt t
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, domain.ErrInvalidTransition) {
+			// Order sudah tercatat lunas, tapi undangan tidak lagi boleh diaktifkan (misalnya sudah diarsipkan
+			// saat tagihan dibayar). Catat untuk tinjauan refund; jangan biarkan dana tanpa jejak.
+			_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: "ipaymu", Action: "order.paid_invitation_closed", Target: ref,
+				Diff: fmt.Sprintf(`{"package":%q,"amount":%d,"kind":%q}`, o.Package, o.Amount-o.Discount, o.Kind)})
+			s.Log.Error("pembayaran diterima tetapi undangan tidak bisa diaktifkan, perlu refund", "ref", ref, "invitation_id", o.InvitationID)
+			return o, ErrPaidButClosed
+		}
 		return nil, err
 	}
 	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: "ipaymu", Action: "order.paid", Target: ref,

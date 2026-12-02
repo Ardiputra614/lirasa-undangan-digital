@@ -82,12 +82,15 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/orders", a.requireUser(a.createOrder))
 	m.HandleFunc("POST /api/v1/orders/{ref}/upgrade", a.requireUser(a.upgradeOrder))
 	m.HandleFunc("GET /api/v1/orders/{ref}", a.requireUser(a.getOrder))
+	m.HandleFunc("GET /api/v1/orders", a.requireUser(a.listOrders))
+	m.HandleFunc("POST /api/v1/orders/{ref}/cancel", a.requireUser(a.cancelOrder))
 	m.HandleFunc("POST /api/v1/promo/check", a.checkPromo)
 	m.HandleFunc("POST /api/v1/webhooks/ipaymu", a.ipaymuWebhook)
 
 	// Admin (PRD 5.1)
 	m.HandleFunc("GET /api/v1/admin/stats", a.requireAdmin(a.adminStats))
 	m.HandleFunc("GET /api/v1/admin/orders", a.requireAdmin(a.adminOrders))
+	m.HandleFunc("GET /api/v1/admin/refund-queue", a.requireAdmin(a.adminRefundQueue))
 	m.HandleFunc("GET /api/v1/admin/users", a.requireAdmin(a.adminUsers))
 	m.HandleFunc("GET /api/v1/admin/wishes", a.requireAdmin(a.adminWishes))
 	m.HandleFunc("PATCH /api/v1/admin/wishes/{wid}", a.requireAdmin(a.adminModerate))
@@ -336,9 +339,26 @@ func (a *App) deleteInvitation(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, err)
 		return
 	}
+	// Tagihan yang masih menunggu dibatalkan, supaya tidak bisa dibayar setelah undangan dihapus.
+	if pend, err := a.Store.ListOrders(r.Context(), domain.OrderPending); err == nil {
+		for _, o := range pend {
+			if o.InvitationID == inv.ID {
+				_, _ = a.Store.UpdateOrder(r.Context(), o.ReferenceID, func(x *domain.Order) error {
+					x.Status = domain.OrderExpired
+					return nil
+				})
+			}
+		}
+	}
 	_, _ = a.Store.UpdateInvitation(r.Context(), inv.ID, func(i *domain.Invitation) error {
+		if i.FirstPaidAt == nil {
+			// Belum pernah dibayar: kembali ke draft dan bisa diaktifkan lagi lewat checkout.
+			i.Status = domain.StatusDraft
+			return nil
+		}
+		// Pernah aktif lalu kedaluwarsa atau dihapus: diarsipkan, slug dibebaskan.
 		i.Status = domain.StatusArchived
-		i.Slug = i.ID // bebaskan slug agar bisa dipakai ulang
+		i.Slug = i.ID
 		i.DraftKey = ""
 		return nil
 	})
@@ -1066,3 +1086,49 @@ func (a *App) internalPurge(w http.ResponseWriter, r *http.Request) {
 }
 
 var _ = auth.SessionCookie
+
+// listOrders: riwayat pesanan milik pengguna yang sedang login.
+func (a *App) listOrders(w http.ResponseWriter, r *http.Request) {
+	os, err := a.Store.ListOrdersByUser(r.Context(), currentUser(r).ID)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"orders": os})
+}
+
+// cancelOrder: pemilik atau staf membatalkan tagihan yang masih pending.
+func (a *App) cancelOrder(w http.ResponseWriter, r *http.Request) {
+	u := currentUser(r)
+	o, err := a.Store.GetOrderByRef(r.Context(), r.PathValue("ref"))
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	if o.UserID != u.ID && !domain.IsStaff(u.Role) {
+		writeErr(w, 403, "bukan order Anda")
+		return
+	}
+	out, err := a.Pay.CancelOrder(r.Context(), o.ReferenceID, "pengguna:"+u.ID)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"order": out})
+}
+
+// adminRefundQueue: pembayaran yang sudah diterima tetapi undangannya tidak bisa diaktifkan, perlu refund manual.
+func (a *App) adminRefundQueue(w http.ResponseWriter, r *http.Request) {
+	logs, err := a.Store.ListAudit(r.Context(), 500)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	out := []domain.AuditLog{}
+	for _, l := range logs {
+		if l.Action == "order.paid_invitation_closed" {
+			out = append(out, l)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"items": out})
+}
