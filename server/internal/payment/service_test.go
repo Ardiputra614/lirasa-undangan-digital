@@ -541,3 +541,30 @@ func TestGatewayFailureCancelsOrderAndReturnsErrGateway(t *testing.T) {
 		t.Fatalf("coba lagi harus berhasil: %v", err)
 	}
 }
+
+func TestLatePaymentOnClosedOrDeletedOrderGoesToRefundQueue(t *testing.T) {
+	svc, fk, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgSignature, "")
+	if _, err := svc.CancelOrder(context.Background(), o.ReferenceID, "tes"); err != nil {
+		t.Fatal(err)
+	}
+	fk.SetStatus(o.GatewayRef, 1) // pelanggan tetap membayar di iPaymu
+	cb := &Callback{TrxID: o.GatewayRef, ReferenceID: o.ReferenceID, Status: "berhasil", StatusCode: "1", Amount: "249000"}
+	if err := svc.HandleCallback(context.Background(), cb, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	logs, _ := st.ListAudit(context.Background(), 50)
+	n := 0
+	for _, l := range logs {
+		if l.Action == "order.paid_invitation_closed" && l.Target == o.ReferenceID {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("harus masuk antrean refund tepat sekali, dapat %d", n)
+	}
+	got, _ := st.GetInvitation(context.Background(), inv.ID)
+	if got.Status == domain.StatusActive {
+		t.Fatal("pembayaran terlambat tidak boleh mengaktifkan undangan")
+	}
+}
