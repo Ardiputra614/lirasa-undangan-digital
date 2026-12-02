@@ -100,6 +100,7 @@ jadi aman dijalankan berulang kali dan dari beberapa server sekaligus.
 
 ### Perilaku pembayaran dan status undangan
 - **Bayar sekarang** memakai ulang tagihan pending yang masih berlaku (paket, jenis, dan promo sama), jadi tidak ada tagihan menggantung. Tagihan berlaku 24 jam.
+- **iPaymu gagal** saat membuat tagihan: pelanggan melihat HTTP 502 "layanan pembayaran sedang bermasalah, coba lagi sebentar"; order dibatalkan otomatis dan penyebab asli ada di log server (`iPaymu gagal membuat tagihan`).
 - **Batalkan tagihan** (`POST /api/v1/orders/{ref}/cancel`): hanya di database, belum membatalkan di iPaymu. Undangan yang belum pernah lunas kembali ke `draft`.
 - **Hapus undangan**: yang belum pernah dibayar kembali ke `draft`; yang pernah dibayar menjadi `archived` (status akhir, tidak bisa dibayar lagi). Tamu, RSVP, dan ucapan ikut terhapus; tagihan pending dibatalkan.
 - **Pembayaran untuk undangan yang tidak bisa diaktifkan** (mis. sudah diarsipkan): order tetap tercatat lunas, undangan tidak berubah, dan kasus muncul di `GET /api/v1/admin/refund-queue` untuk refund manual.
