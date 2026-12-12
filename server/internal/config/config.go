@@ -49,6 +49,17 @@ type Config struct {
 	OTLPEndpoint      string
 }
 
+// listenAddr: ADDR bila diisi; bila tidak, PORT dari ARVEDEPLOY (hanya localhost, nginx di depannya); bawaan :8080.
+func listenAddr() string {
+	if v := get("ADDR", ""); v != "" {
+		return v
+	}
+	if p := get("PORT", ""); p != "" {
+		return "127.0.0.1:" + p
+	}
+	return ":8080"
+}
+
 func get(k, def string) string {
 	if v := strings.TrimSpace(os.Getenv(k)); v != "" {
 		return v
@@ -109,7 +120,7 @@ func parseBool(s string) bool {
 func Load() Config {
 	loadDotEnv(".env", "../.env")
 	c := Config{
-		Addr:              get("ADDR", ":8080"),
+		Addr:              listenAddr(),
 		TrustCloudflare:   parseBool(get("TRUST_CLOUDFLARE", "false")),
 		Env:               get("APP_ENV", "development"),
 		PublicURL:         strings.TrimRight(get("PUBLIC_URL", "http://localhost:8080"), "/"),
