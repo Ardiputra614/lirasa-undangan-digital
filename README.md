@@ -65,6 +65,8 @@ Hasilnya satu file `undangan-lirasa` (sekitar 15 MB) berisi semua halaman. Salin
 Server tidak butuh Node, folder `apps/`, atau file lain.
 Build untuk OS lain: `GOOS=linux GOARCH=amd64 go build …` (Windows: `GOOS=windows`, hasilnya `tandang.exe`).
 
+Pakai ARVEDEPLOY (deploy otomatis setiap push): lihat `docs/DEPLOY.md`. Tanpa `ADDR`, server listen di `127.0.0.1:$PORT` bila `PORT` diisi.
+
 Pakai Docker: `docker build -t tandang . && docker run --env-file .env -p 8080:8080 tandang`.
 
 ## 4. Isi `.env`
