@@ -51,6 +51,7 @@ Kode verifikasi email tercetak di terminal selama SMTP belum diisi.
 | `/app/` | dashboard (masuk/daftar, editor, tamu, RSVP, bayar, admin) |
 | `/app/pesanan` | riwayat pesanan: lanjutkan, cek, atau batalkan tagihan yang belum dibayar |
 | `/demo-kawung-emas`, `/demo-mewah`, `/demo-botanikal` | contoh undangan |
+| `/sitemap.xml`, `/robots.txt` | untuk Google: sitemap berisi halaman statis, semua halaman tema & blog hasil prerender, dan undangan yang memilih tampil di Google (tanpa `lastmod`) |
 
 Opsi: `go run main.go -skip-build` (langsung jalan) · `go run main.go -build-only` (hanya build React).
 
