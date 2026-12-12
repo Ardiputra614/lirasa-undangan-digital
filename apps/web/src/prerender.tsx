@@ -24,8 +24,10 @@ async function loadThemes(): Promise<ThemeEntry[]> {
 }
 
 type Meta = { path: string; title: string; description: string; jsonld?: object[]; noindex?: boolean; kelas?: string };
-const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'Lirasa', url: SITE, logo: `${SITE}/og/undangan.png` };
-const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Lirasa', url: SITE, inLanguage: 'id-ID' };
+// Lirasa adalah produk ARVEPoS: hubungan induk ini membantu Google mengaitkan subdomain dengan arvepos.com.
+const ARVEPOS = { '@type': 'Organization', name: 'ARVEPoS', url: 'https://arvepos.com' };
+const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'Lirasa', alternateName: 'Lirasa by ARVEPoS', url: SITE, logo: `${SITE}/og/undangan.png`, parentOrganization: ARVEPOS };
+const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Lirasa', url: SITE, inLanguage: 'id-ID', publisher: ARVEPOS };
 const crumbs = (items: [string, string][]) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })) });
 
@@ -87,7 +89,7 @@ function Footer({ themes }: { themes: ThemeEntry[] }) {
       <div><b>Tema</b>{themes.slice(0, 6).map((t) => <a key={t.slug} href={`/tema/${t.slug}`}>{t.name}</a>)}</div>
       <div><b>Lirasa</b><a href="/harga">Harga</a><a href="/blog">Blog</a><a href="/app/masuk">Masuk</a></div>
       <div><b>Bantuan</b><a href="/kontak">Kontak</a><a href="/kebijakan-privasi">Kebijakan privasi</a><a href="/syarat-ketentuan">Syarat &amp; ketentuan</a><a href="/kebijakan-refund">Kebijakan refund</a></div>
-    </div><div className="wrap fine">© 2026 Lirasa by ARVEPoS</div></footer>
+    </div><div className="wrap fine">© 2026 Lirasa by <a href="https://arvepos.com">ARVEPoS</a></div></footer>
   );
 }
 const Num = ({ n, children }: { n: string; children: ReactNode }) => <p className="num"><span>{n === "—" ? "—" : `${n} —`}</span> {children}</p>;
