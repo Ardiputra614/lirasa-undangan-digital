@@ -365,16 +365,32 @@ var shellTpl = template.Must(template.New("shell").Parse(`<!doctype html>
 
 func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
 	base := a.Cfg.PublicURL
-	urls := []string{"/", "/harga", "/tema", "/blog", "/undangan-pernikahan-digital", "/kontak", "/kebijakan-privasi", "/syarat-ketentuan", "/kebijakan-refund"}
-	if ts, err := a.Store.ListThemes(r.Context(), false); err == nil {
-		for _, t := range ts {
-			urls = append(urls, "/tema/"+t.Slug)
+	static := []string{"/", "/harga", "/tema", "/blog", "/undangan-pernikahan-digital", "/kontak", "/kebijakan-privasi", "/syarat-ketentuan", "/kebijakan-refund"}
+	seen := map[string]bool{}
+	for _, u := range static {
+		seen[u] = true
+	}
+	var more []string
+	add := func(u string) {
+		if !seen[u] {
+			seen[u] = true
+			more = append(more, u)
 		}
 	}
-	if entries, err := fs.ReadDir(a.Files.Web, "blog"); err == nil {
-		for _, e := range entries {
-			if e.IsDir() {
-				urls = append(urls, "/blog/"+e.Name())
+	// Halaman tema dan blog yang benar-benar ada di hasil prerender, ditambah tema aktif di registry.
+	for _, dir := range []string{"tema", "blog"} {
+		if entries, err := fs.ReadDir(a.Files.Web, dir); err == nil {
+			for _, e := range entries {
+				if e.IsDir() {
+					add("/" + dir + "/" + e.Name())
+				}
+			}
+		}
+	}
+	if ts, err := a.Store.ListThemes(r.Context(), false); err == nil {
+		for _, t := range ts {
+			if t.Active {
+				add("/tema/" + t.Slug)
 			}
 		}
 	}
@@ -382,17 +398,18 @@ func (a *App) sitemap(w http.ResponseWriter, r *http.Request) {
 	if invs, err := a.Store.ListInvitations(r.Context(), ""); err == nil {
 		for _, i := range invs {
 			if i.Indexable && i.Status == domain.StatusActive {
-				urls = append(urls, "/"+i.Slug)
+				add("/" + i.Slug)
 			}
 		}
 	}
-	sort.Strings(urls[8:])
+	sort.Strings(more)
+	urls := append(static, more...)
+	// Tanpa <lastmod>: tanggal yang selalu "hari ini" membuat Google mengabaikan lastmod.
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>`+"\n"+`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`+"\n")
-	lm := a.Now().Format("2006-01-02")
 	for _, u := range urls {
-		fmt.Fprintf(w, "  <url><loc>%s%s</loc><lastmod>%s</lastmod></url>\n", base, u, lm)
+		fmt.Fprintf(w, "  <url><loc>%s%s</loc></url>\n", base, u)
 	}
 	fmt.Fprint(w, "</urlset>\n")
 }
