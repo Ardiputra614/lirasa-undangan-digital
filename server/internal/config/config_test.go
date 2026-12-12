@@ -21,3 +21,18 @@ func TestLoadDotEnv(t *testing.T) {
 		}
 	}
 }
+
+func TestListenAddr(t *testing.T) {
+	cases := []struct{ addr, port, want string }{
+		{"", "", ":8080"},
+		{"", "31234", "127.0.0.1:31234"},
+		{"127.0.0.1:9000", "31234", "127.0.0.1:9000"},
+	}
+	for _, c := range cases {
+		t.Setenv("ADDR", c.addr)
+		t.Setenv("PORT", c.port)
+		if got := listenAddr(); got != c.want {
+			t.Errorf("ADDR=%q PORT=%q: %q, mau %q", c.addr, c.port, got, c.want)
+		}
+	}
+}
