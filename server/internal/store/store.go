@@ -63,6 +63,10 @@ type Store interface {
 	// Media
 	AddMedia(ctx context.Context, m *domain.Media) error
 	ListMedia(ctx context.Context, invitationID string) ([]domain.Media, error)
+	// ListMediaByPrefix: semua media yang public_id-nya diawali prefix (untuk ganti nama folder foto).
+	ListMediaByPrefix(ctx context.Context, prefix string) ([]domain.Media, error)
+	// RenameMedia mengganti public_id di tabel media dan di isi undangan sekaligus.
+	RenameMedia(ctx context.Context, invitationID, from, to string) error
 
 	// Orders & pembayaran
 	CreateOrder(ctx context.Context, o *domain.Order) error

@@ -477,6 +477,32 @@ func (m *Memory) ListMedia(_ context.Context, invitationID string) ([]domain.Med
 	return out, nil
 }
 
+func (m *Memory) ListMediaByPrefix(_ context.Context, prefix string) ([]domain.Media, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []domain.Media
+	for _, md := range m.media {
+		if strings.HasPrefix(md.PublicID, prefix) {
+			out = append(out, *md)
+		}
+	}
+	return out, nil
+}
+
+func (m *Memory) RenameMedia(_ context.Context, invitationID, from, to string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, md := range m.media {
+		if md.PublicID == from {
+			md.PublicID = to
+		}
+	}
+	if inv, ok := m.invs[invitationID]; ok {
+		inv.Content = []byte(strings.ReplaceAll(string(inv.Content), `"`+from+`"`, `"`+to+`"`))
+	}
+	return nil
+}
+
 func (m *Memory) CreateOrder(_ context.Context, o *domain.Order) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

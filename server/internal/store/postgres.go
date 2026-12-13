@@ -421,6 +421,35 @@ func (s *Postgres) ListMedia(ctx context.Context, invID string) ([]domain.Media,
 	})
 }
 
+func (s *Postgres) ListMediaByPrefix(ctx context.Context, prefix string) ([]domain.Media, error) {
+	rows, err := s.P.Query(ctx, `SELECT id::text, invitation_id::text, cloudinary_public_id, width, height, focal_x::float8, focal_y::float8, created_at FROM media WHERE starts_with(cloudinary_public_id, $1) ORDER BY created_at`, prefix)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Media, error) {
+		m := domain.Media{}
+		err := r.Scan(&m.ID, &m.InvitationID, &m.PublicID, &m.Width, &m.Height, &m.FocalX, &m.FocalY, &m.CreatedAt)
+		return m, err
+	})
+}
+
+// RenameMedia: satu transaksi, supaya tabel media dan isi undangan tidak pernah berbeda nama foto.
+func (s *Postgres) RenameMedia(ctx context.Context, invitationID, from, to string) error {
+	tx, err := s.P.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `UPDATE media SET cloudinary_public_id=$2 WHERE cloudinary_public_id=$1`, from, to); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE invitations SET content = replace(content::text, '"'||$1||'"', '"'||$2||'"')::jsonb
+		WHERE id=$3 AND strpos(content::text, '"'||$1||'"') > 0`, from, to, invitationID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // ---------- Orders ----------
 
 const orderCols = `o.id::text, o.reference_id, o.invitation_id::text, COALESCE(o.user_id::text,''), o.package::text, o.kind, o.amount, o.discount,

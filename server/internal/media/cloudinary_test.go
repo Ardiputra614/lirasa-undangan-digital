@@ -1,6 +1,11 @@
 package media
 
 import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 )
@@ -21,7 +26,32 @@ func TestTicketNeverLeaksSecret(t *testing.T) {
 			t.Fatal("secret bocor ke browser")
 		}
 	}
-	if tk.Fields["folder"] != "tandang/inv/inv1" || tk.Fields["signature"] == "" {
+	if tk.Fields["folder"] != "lirasa/inv/inv1" || tk.Fields["signature"] == "" {
 		t.Fatal(tk.Fields)
+	}
+}
+
+func TestRenameSigned(t *testing.T) {
+	var got url.Values
+	var path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		_ = r.ParseForm()
+		got = r.PostForm
+		if r.PostForm.Get("from_public_id") == "hilang" {
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	c := &Cloudinary{CloudName: "demo", APIKey: "k", APISecret: "s", HTTP: srv.Client(), API: srv.URL, Now: func() time.Time { return time.Unix(10, 0) }}
+	if err := c.Rename(context.Background(), "tandang/inv/i/a", "lirasa/inv/i/a"); err != nil {
+		t.Fatal(err)
+	}
+	want := SignParams(map[string]string{"from_public_id": "tandang/inv/i/a", "to_public_id": "lirasa/inv/i/a", "invalidate": "true", "timestamp": "10"}, "s")
+	if path != "/v1_1/demo/image/rename" || got.Get("signature") != want || got.Get("api_key") != "k" || got.Get("api_secret") != "" {
+		t.Fatal(path, got)
+	}
+	if err := c.Rename(context.Background(), "hilang", "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
 	}
 }

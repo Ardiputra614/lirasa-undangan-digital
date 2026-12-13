@@ -127,6 +127,13 @@ func Run() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	(&jobs.Runner{Pay: paySvc, Log: log, Lock: locker}).Start(ctx)
+	if os.Getenv("PINDAH_NAMA_FOTO") == "1" && cfg.CloudSecret != "" {
+		go func() {
+			if locker.TryLock("pindah-nama-foto", 10*time.Minute) {
+				PindahNamaFoto(ctx, st, cloud, purger, log)
+			}
+		}()
+	}
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
