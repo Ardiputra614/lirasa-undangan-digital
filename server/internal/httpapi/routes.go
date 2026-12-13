@@ -848,7 +848,13 @@ func (a *App) getOrder(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	inv, _ := a.Store.GetInvitation(r.Context(), o.InvitationID)
+	// Galat tidak boleh diabaikan: undangan yang sudah tidak ada, atau permintaan yang dibatalkan/timeout
+	// (misalnya saat cek ke iPaymu lama), membuat inv nil dan a.view panic.
+	inv, err := a.Store.GetInvitation(r.Context(), o.InvitationID)
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
 	writeJSON(w, 200, map[string]any{"order": o, "invitation": a.view(inv, false)})
 }
 

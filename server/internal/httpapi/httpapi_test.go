@@ -483,3 +483,21 @@ func TestDeleteInvitationRemovesUnpaidOrdersKeepsPaid(t *testing.T) {
 		t.Fatalf("order lunas harus tetap ada: %v", err)
 	}
 }
+
+func TestGetOrderWithoutInvitationDoesNotPanic(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "yatim@contoh.id", domain.RoleCustomer)
+	u, err := st.FindUser(context.Background(), "yatim@contoh.id", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := &domain.Order{ReferenceID: "LRS-YATIM", UserID: u.ID, InvitationID: store.NewID(), Package: domain.PkgSignature,
+		Kind: "new", Amount: 249000, Status: domain.OrderPaid, CreatedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)}
+	if err := st.CreateOrder(context.Background(), o); err != nil {
+		t.Fatal(err)
+	}
+	w := c.do("GET", "/api/v1/orders/"+o.ReferenceID, "")
+	if w.Code != 404 {
+		t.Fatalf("order tanpa undangan harus 404, dapat %d %s", w.Code, w.Body)
+	}
+}
