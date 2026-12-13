@@ -68,13 +68,11 @@ func (c *Cloudinary) Sign(invitationID string) UploadTicket {
 	}
 }
 
-// URL membuat URL transformasi: f_auto,q_auto,w_{480|960|1600},c_fill,g_auto (atau focal manual).
+// URL membuat URL foto dengan lebar maksimal (480, 960, atau 1600), tanpa crop.
+// c_limit tidak boleh digabung dengan gravity (g_auto/g_xy_center): Cloudinary menolak URL-nya
+// sehingga foto tidak tampil. Titik fokus dipakai di CSS (object-position) saat foto dipotong tampilan.
 func URL(cloud, publicID string, width int, focalX, focalY *float64) string {
-	g := "g_auto"
-	if focalX != nil && focalY != nil {
-		g = fmt.Sprintf("g_xy_center,x_%.2f,y_%.2f,fl_relative", *focalX, *focalY)
-	}
-	return fmt.Sprintf("https://res.cloudinary.com/%s/image/upload/f_auto,q_auto,w_%d,c_limit,%s/%s", cloud, width, g, publicID)
+	return fmt.Sprintf("https://res.cloudinary.com/%s/image/upload/c_limit,w_%d/f_auto/q_auto/%s", cloud, width, publicID)
 }
 
 var Widths = []int{480, 960, 1600}

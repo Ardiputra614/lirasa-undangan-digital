@@ -102,8 +102,14 @@ export function waktuLalu(iso: string, now = Date.now()): string {
 export function cloudinaryURL(cloud: string, p: Photo, w: number): string | undefined {
   if (p.url) return p.url;
   if (!p.public_id) return undefined;
-  const g = p.focal_x != null && p.focal_y != null ? `g_xy_center,x_${p.focal_x.toFixed(2)},y_${p.focal_y.toFixed(2)},fl_relative` : 'g_auto';
-  return `https://res.cloudinary.com/${cloud}/image/upload/f_auto,q_auto,w_${w},c_limit,${g}/${p.public_id}`;
+  // c_limit tidak boleh digabung dengan gravity: Cloudinary menolak URL-nya dan foto tidak tampil.
+  // Titik fokus diterapkan lewat focalPosition (CSS object-position).
+  return `https://res.cloudinary.com/${cloud}/image/upload/c_limit,w_${w}/f_auto/q_auto/${p.public_id}`;
+}
+
+/** Titik fokus foto untuk CSS object-position, mis. "30% 40%". Kosong bila belum diatur. */
+export function focalPosition(p?: Photo): string | undefined {
+  return p && p.focal_x != null && p.focal_y != null ? `${Math.round(p.focal_x * 100)}% ${Math.round(p.focal_y * 100)}%` : undefined;
 }
 
 /** File .ics untuk "Simpan ke kalender". */
