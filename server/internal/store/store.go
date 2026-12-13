@@ -78,8 +78,12 @@ type Store interface {
 	ListPaymentEvents(ctx context.Context, orderRef string) ([]domain.PaymentEvent, error)
 
 	// Promo
+	// UpsertPromo membuat kode baru atau mengubah semua pengaturannya (kecuali jumlah terpakai).
 	UpsertPromo(ctx context.Context, p *domain.PromoCode) error
 	GetPromo(ctx context.Context, code string) (*domain.PromoCode, error)
+	ListPromos(ctx context.Context) ([]domain.PromoCode, error)
+	// CountPromoUses menghitung order lunas milik pengguna yang memakai kode ini.
+	CountPromoUses(ctx context.Context, code, userID string) (int, error)
 	// ConsumePromo menaikkan "used" secara atomik bila kuota masih ada.
 	ConsumePromo(ctx context.Context, code string) error
 

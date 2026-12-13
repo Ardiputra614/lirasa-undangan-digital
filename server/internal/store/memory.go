@@ -617,24 +617,62 @@ func (m *Memory) ListPaymentEvents(_ context.Context, orderRef string) ([]domain
 func (m *Memory) UpsertPromo(_ context.Context, p *domain.PromoCode) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.promos[strings.ToUpper(p.Code)] = cp(p)
+	code := strings.ToUpper(strings.TrimSpace(p.Code))
+	c := cp(p)
+	c.Code = code
+	if c.ValidFrom == nil {
+		now := m.Now()
+		c.ValidFrom = &now
+	}
+	if old, ok := m.promos[code]; ok {
+		c.Used, c.CreatedAt = old.Used, old.CreatedAt
+	} else {
+		c.CreatedAt = m.Now()
+	}
+	if c.Packages == nil {
+		c.Packages = []domain.Package{}
+	}
+	m.promos[code] = c
 	return nil
 }
 
 func (m *Memory) GetPromo(_ context.Context, code string) (*domain.PromoCode, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if p, ok := m.promos[strings.ToUpper(code)]; ok {
+	if p, ok := m.promos[strings.ToUpper(strings.TrimSpace(code))]; ok {
 		return cp(p), nil
 	}
 	return nil, ErrNotFound
+}
+
+func (m *Memory) ListPromos(_ context.Context) ([]domain.PromoCode, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]domain.PromoCode, 0, len(m.promos))
+	for _, p := range m.promos {
+		out = append(out, *cp(p))
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
+func (m *Memory) CountPromoUses(_ context.Context, code, userID string) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for _, o := range m.orders {
+		if strings.EqualFold(o.PromoCode, code) && o.UserID == userID && o.Status == domain.OrderPaid {
+			n++
+		}
+	}
+	return n, nil
 }
 
 func (m *Memory) ConsumePromo(_ context.Context, code string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p, ok := m.promos[strings.ToUpper(code)]
-	if !ok || p.Used >= p.Quota || (p.ValidUntil != nil && m.Now().After(*p.ValidUntil)) {
+	if !ok || p.Exhausted() {
 		return domain.ErrPromoInvalid
 	}
 	p.Used++

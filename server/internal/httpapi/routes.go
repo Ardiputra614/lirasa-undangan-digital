@@ -85,7 +85,7 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/v1/orders/{ref}", a.requireUser(a.getOrder))
 	m.HandleFunc("GET /api/v1/orders", a.requireUser(a.listOrders))
 	m.HandleFunc("POST /api/v1/orders/{ref}/cancel", a.requireUser(a.cancelOrder))
-	m.HandleFunc("POST /api/v1/promo/check", a.checkPromo)
+	m.HandleFunc("POST /api/v1/promo/check", a.withUser(a.checkPromo))
 	m.HandleFunc("POST /api/v1/webhooks/ipaymu", a.ipaymuWebhook)
 
 	// Admin (PRD 5.1)
@@ -103,6 +103,10 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/admin/orders/{ref}/status", a.requireSuperadmin(a.adminSetOrderStatus))
 	m.HandleFunc("DELETE /api/v1/admin/invitations/{id}", a.requireSuperadmin(a.adminDeleteInvitation))
 	m.HandleFunc("GET /api/v1/admin/audit", a.requireAdmin(a.adminAudit))
+	m.HandleFunc("GET /api/v1/admin/promos", a.requireAdmin(a.adminPromos))
+	m.HandleFunc("GET /api/v1/admin/promos/{code}/orders", a.requireAdmin(a.adminPromoOrders))
+	m.HandleFunc("POST /api/v1/admin/promos", a.requireSuperadmin(a.adminCreatePromo))
+	m.HandleFunc("PUT /api/v1/admin/promos/{code}", a.requireSuperadmin(a.adminUpdatePromo))
 
 	// Internal: purge cache CDN per slug
 	m.HandleFunc("POST /internal/purge/{slug}", a.internalPurge)
@@ -856,30 +860,6 @@ func (a *App) getOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"order": o, "invitation": a.view(inv, false)})
-}
-
-func (a *App) checkPromo(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Code    string         `json:"code"`
-		Package domain.Package `json:"package"`
-	}
-	_ = readJSON(r, &in)
-	if ok, _, _ := a.Limiter.Allow("promo:"+clientIP(r), 20, 10*time.Minute); !ok {
-		writeErr(w, 429, "terlalu banyak percobaan")
-		return
-	}
-	p, err := a.Store.GetPromo(r.Context(), in.Code)
-	if err != nil {
-		writeErr(w, 422, domain.ErrPromoInvalid.Error())
-		return
-	}
-	price := domain.Packages[in.Package].Price
-	d, err := p.Discount(price, a.Now())
-	if err != nil {
-		a.fail(w, err)
-		return
-	}
-	writeJSON(w, 200, map[string]any{"code": strings.ToUpper(p.Code), "discount": d, "total": price - d})
 }
 
 // ipaymuWebhook: isi callback tidak dipercaya. Yang dipakai hanya trx_id dan reference_id, lalu HandleCallback

@@ -76,4 +76,4 @@ UPDATE users SET role = $2 WHERE id = $1;
 
 -- name: ConsumePromo :execrows
 UPDATE promo_codes SET used = used + 1
-WHERE id = $1 AND used < quota AND (valid_until IS NULL OR valid_until > now());
+WHERE id = $1 AND (quota IS NULL OR used < quota);

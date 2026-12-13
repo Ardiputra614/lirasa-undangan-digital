@@ -295,8 +295,8 @@ func TestUpgradePaysDifferenceAndKeepsFirstPaidDate(t *testing.T) {
 func TestPromoPercentNominalAndQuota(t *testing.T) {
 	svc, fk, st, _, inv := setup(t)
 	ctx := context.Background()
-	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "PAMERAN10", Kind: "percent", Value: 10, Quota: 1})
-	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "HEMAT50", Kind: "nominal", Value: 50000, Quota: 5})
+	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "PAMERAN10", Kind: "percent", Value: 10, Quota: domain.IntPtr(1), Active: true})
+	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "HEMAT50", Kind: "nominal", Value: 50000, Quota: domain.IntPtr(5), Active: true})
 	o := checkout(t, svc, inv, domain.PkgSignature, "pameran10")
 	if o.Discount != 24900 {
 		t.Fatalf("diskon 10%% = 24900, dapat %d", o.Discount)
@@ -683,5 +683,32 @@ func TestIPaymuFindByReferenceUsesHistory(t *testing.T) {
 	}
 	if id, _ := c.FindByReference(context.Background(), "TDG-BELUM", time.Now()); id != "" {
 		t.Fatalf("referensi tanpa transaksi harus kosong, dapat %q", id)
+	}
+}
+
+func TestPromoPreviewUpgradeAndPerUserLimit(t *testing.T) {
+	svc, fk, st, _, inv := setup(t)
+	ctx := context.Background()
+	inv.UserID = "u1"
+	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "SEPULUH", Kind: "percent", Value: 10, Active: true, PerUserLimit: domain.IntPtr(1)})
+	price, d, err := svc.PromoPreview(ctx, inv.ID, "u1", domain.PkgEsensial, "", "sepuluh")
+	if err != nil || price != 129000 || d != 12900 {
+		t.Fatalf("baru: %d %d %v", price, d, err)
+	}
+	o, err := svc.Checkout(ctx, CheckoutInput{InvitationID: inv.ID, UserID: "u1", Package: domain.PkgEsensial, PromoCode: "SEPULUH"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fk.SetStatus(o.GatewayRef, 1)
+	if _, err := svc.Verify(ctx, o.ReferenceID, ""); err != nil {
+		t.Fatal(err)
+	}
+	// Undangan kini aktif di Esensial: pratinjau upgrade ke Signature memakai selisih harga.
+	price, d, err = svc.PromoPreview(ctx, inv.ID, "u2", domain.PkgSignature, "", "SEPULUH")
+	if err != nil || price != 120000 || d != 12000 {
+		t.Fatalf("upgrade: %d %d %v", price, d, err)
+	}
+	if _, _, err := svc.PromoPreview(ctx, inv.ID, "u1", domain.PkgSignature, "", "SEPULUH"); !errors.Is(err, domain.ErrPromoInvalid) {
+		t.Fatalf("batas per akun harus menolak: %v", err)
 	}
 }

@@ -533,22 +533,59 @@ func (s *Postgres) ListPaymentEvents(ctx context.Context, ref string) ([]domain.
 
 // ---------- Promo ----------
 
+const promoCols = `code, description, kind::text, value, max_discount, min_amount, quota, used, per_user_limit, packages, active, valid_from, valid_until, created_at`
+
+func scanPromo(r pgx.Row) (*domain.PromoCode, error) {
+	p := &domain.PromoCode{}
+	var pkgs []string
+	var from time.Time
+	err := r.Scan(&p.Code, &p.Description, &p.Kind, &p.Value, &p.MaxDiscount, &p.MinAmount, &p.Quota, &p.Used, &p.PerUserLimit, &pkgs, &p.Active, &from, &p.ValidUntil, &p.CreatedAt)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	p.ValidFrom = &from
+	p.Packages = make([]domain.Package, 0, len(pkgs))
+	for _, x := range pkgs {
+		p.Packages = append(p.Packages, domain.Package(x))
+	}
+	return p, nil
+}
+
 func (s *Postgres) UpsertPromo(ctx context.Context, p *domain.PromoCode) error {
-	_, err := s.P.Exec(ctx, `INSERT INTO promo_codes (code, kind, value, quota, used, valid_until) VALUES (upper($1),$2,$3,$4,$5,$6)
-		ON CONFLICT (code) DO UPDATE SET kind=EXCLUDED.kind, value=EXCLUDED.value, quota=EXCLUDED.quota, valid_until=EXCLUDED.valid_until`,
-		p.Code, p.Kind, p.Value, p.Quota, p.Used, p.ValidUntil)
-	return err
+	pkgs := make([]string, 0, len(p.Packages))
+	for _, x := range p.Packages {
+		pkgs = append(pkgs, string(x))
+	}
+	_, err := s.P.Exec(ctx, `INSERT INTO promo_codes (code, description, kind, value, max_discount, min_amount, quota, used, per_user_limit, packages, active, valid_from, valid_until)
+		VALUES (upper($1),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12, now()),$13)
+		ON CONFLICT (code) DO UPDATE SET description=EXCLUDED.description, kind=EXCLUDED.kind, value=EXCLUDED.value,
+			max_discount=EXCLUDED.max_discount, min_amount=EXCLUDED.min_amount, quota=EXCLUDED.quota, per_user_limit=EXCLUDED.per_user_limit,
+			packages=EXCLUDED.packages, active=EXCLUDED.active, valid_from=EXCLUDED.valid_from, valid_until=EXCLUDED.valid_until, updated_at=now()`,
+		strings.TrimSpace(p.Code), p.Description, p.Kind, p.Value, p.MaxDiscount, p.MinAmount, p.Quota, p.Used, p.PerUserLimit, pkgs, p.Active, p.ValidFrom, p.ValidUntil)
+	return mapErr(err)
 }
 
 func (s *Postgres) GetPromo(ctx context.Context, code string) (*domain.PromoCode, error) {
-	p := &domain.PromoCode{}
-	err := s.P.QueryRow(ctx, `SELECT code, kind::text, value, quota, used, valid_until FROM promo_codes WHERE code=upper($1) AND valid_from <= now()`, strings.TrimSpace(code)).
-		Scan(&p.Code, &p.Kind, &p.Value, &p.Quota, &p.Used, &p.ValidUntil)
-	return p, mapErr(err)
+	return scanPromo(s.P.QueryRow(ctx, `SELECT `+promoCols+` FROM promo_codes WHERE code=upper($1)`, strings.TrimSpace(code)))
+}
+
+func (s *Postgres) ListPromos(ctx context.Context) ([]domain.PromoCode, error) {
+	rows, err := s.P.Query(ctx, `SELECT `+promoCols+` FROM promo_codes ORDER BY created_at DESC LIMIT 500`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.PromoCode, error) { p, err := scanPromo(r); if err != nil { return domain.PromoCode{}, err }; return *p, nil })
+}
+
+func (s *Postgres) CountPromoUses(ctx context.Context, code, userID string) (int, error) {
+	var n int
+	err := s.P.QueryRow(ctx, `SELECT count(*) FROM orders o JOIN promo_codes p ON p.id=o.promo_id
+		WHERE p.code=upper($1) AND o.user_id=$2::uuid AND o.status='paid'`, strings.TrimSpace(code), userID).Scan(&n)
+	return n, err
 }
 
 func (s *Postgres) ConsumePromo(ctx context.Context, code string) error {
-	t, err := s.P.Exec(ctx, `UPDATE promo_codes SET used=used+1 WHERE code=upper($1) AND used<quota AND (valid_until IS NULL OR valid_until>now())`, code)
+	t, err := s.P.Exec(ctx, `UPDATE promo_codes SET used=used+1 WHERE code=upper($1) AND (quota IS NULL OR used<quota)`, code)
 	if err != nil {
 		return err
 	}
