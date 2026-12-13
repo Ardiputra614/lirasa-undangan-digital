@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -20,6 +21,9 @@ import (
 type Gateway interface {
 	CreateRedirect(ctx context.Context, req RedirectRequest) (*RedirectResult, error)
 	CheckTransaction(ctx context.Context, transactionID string) (*Transaction, error)
+	// FindByReference mencari ID transaksi iPaymu untuk referenceId kita sejak tanggal since.
+	// Mengembalikan "" bila belum ada transaksi (pelanggan belum memilih metode bayar).
+	FindByReference(ctx context.Context, referenceID string, since time.Time) (string, error)
 }
 
 type RedirectRequest struct {
@@ -186,6 +190,94 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 		t.PaidAt = ts
 	}
 	return t, nil
+}
+
+// FindByReference memakai riwayat transaksi iPaymu (/api/v2/history), sama dengan rekonsiliasi di arvepos.
+// Dipakai saat ID transaksi belum diketahui: yang tersimpan setelah checkout hanya SessionID, dan
+// /api/v2/transaction butuh ID transaksi, bukan SessionID.
+func (c *IPaymu) FindByReference(ctx context.Context, ref string, since time.Time) (string, error) {
+	start, end := since.In(wib).Format("2006-01-02"), c.Now().In(wib).Format("2006-01-02")
+	for page := 1; page <= 5; page++ {
+		var res struct {
+			Status  int             `json:"Status"`
+			Message string          `json:"Message"`
+			Data    json.RawMessage `json:"Data"`
+		}
+		body := map[string]any{"date": "created_at", "startdate": start, "enddate": end, "page": page, "limit": 20, "orderBy": "created_at", "order": "DESC"}
+		if err := c.post(ctx, "/api/v2/history", body, &res); err != nil {
+			return "", err
+		}
+		if res.Status != 200 {
+			return "", fmt.Errorf("ipaymu history: %d %s", res.Status, res.Message)
+		}
+		items, pages := parseHistory(res.Data)
+		for _, it := range items {
+			if it.ref == ref && it.id != "" {
+				return it.id, nil
+			}
+		}
+		if page >= pages {
+			break
+		}
+	}
+	return "", nil
+}
+
+type historyItem struct{ id, ref string }
+
+// parseHistory membaca isi Data riwayat iPaymu. Nama kunci daftar dan jumlah halaman tidak seragam,
+// jadi beberapa nama dicoba (sama seperti klien arvepos).
+func parseHistory(raw json.RawMessage) ([]historyItem, int) {
+	var list []map[string]any
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) == nil {
+		for _, k := range []string{"Transaction", "Transactions", "Data"} {
+			if v, ok := obj[k]; ok && json.Unmarshal(v, &list) == nil {
+				break
+			}
+			list = nil
+		}
+	} else {
+		_ = json.Unmarshal(raw, &list)
+	}
+	str := func(v any) string {
+		switch x := v.(type) {
+		case nil:
+			return ""
+		case float64:
+			return strconv.FormatFloat(x, 'f', -1, 64)
+		default:
+			return strings.TrimSpace(fmt.Sprint(x))
+		}
+	}
+	var items []historyItem
+	for _, t := range list {
+		id := t["TransactionId"]
+		if id == nil {
+			id = t["Id"]
+		}
+		items = append(items, historyItem{id: str(id), ref: str(t["ReferenceId"])})
+	}
+	pages := 1
+	for _, k := range []string{"Total_Page", "TotalPage"} {
+		if v, ok := obj[k]; ok {
+			var n json.Number
+			if json.Unmarshal(v, &n) == nil {
+				if f, err := n.Float64(); err == nil && f > 0 {
+					pages = int(f)
+				}
+			} else {
+				var sn string
+				if json.Unmarshal(v, &sn) == nil {
+					if f, err := strconv.Atoi(sn); err == nil && f > 0 {
+						pages = f
+					}
+				}
+			}
+			break
+		}
+	}
+	return items, pages
 }
 
 // Callback adalah isi notifyUrl iPaymu. Hanya dipakai untuk tahu transaksi mana yang harus dicek ulang.
