@@ -166,3 +166,10 @@
 .wishes{max-height:none;gap:16px}
 .wishes li{position:relative;border-radius:26px 6px 26px 6px;background:linear-gradient(160deg,#fff 60%,var(--leaf))}
 .wishes li::after{content:"";position:absolute;top:-6px;right:16px;width:16px;height:15px;background:#E9A7AE;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 30'%3E%3Cpath d='M16 28C7 21 2 16 2 9.5 2 5 5.5 2 9.5 2 12.5 2 15 4 16 6.5 17 4 19.5 2 22.5 2 26.5 2 30 5 30 9.5 30 16 25 21 16 28Z'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* ---------- foto sampul ---------- */
+.coverPhoto{position:relative;max-width:520px;margin:56px auto 0;padding:0 22px}
+.coverPhotoPh{aspect-ratio:4/5;border-radius:999px 999px 18px 18px;border:6px solid var(--card);box-shadow:0 0 0 1px var(--line),0 18px 40px -22px rgba(47,58,47,.45);background:var(--leaf);color:var(--muted);justify-content:center;align-items:center}
+.coverPhoto .cp1,.coverPhoto .cp2{width:clamp(110px,30vw,170px);z-index:1}
+.coverPhoto .cp1{left:0;bottom:-18px;transform:rotate(180deg) scaleX(-1)}
+.coverPhoto .cp2{right:0;bottom:-18px;transform:rotate(180deg)}

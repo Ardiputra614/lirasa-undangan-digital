@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { partsIn } from '@lirasa/schema';
-import { MusicButton, PreviewBar, guestName, reducedMotion, useMusic, useOpen, useReveal, type ThemeProps } from '../shared';
-import { KlasikBody, ORN, cx, useAssets, type Deco } from '../klasik';
+import { MusicButton, Photo, PreviewBar, guestName, reducedMotion, useMusic, useOpen, useReveal, type ThemeProps } from '../shared';
+import { KlasikBody, ORN, cx, hasPhoto, useAssets, type Deco } from '../klasik';
 import { Cinta, Gunungan, KawungDot } from '../klasikOrn';
 import s from './Pawiwahan.module.css';
 
@@ -28,7 +28,18 @@ export default function Pawiwahan({ data, scrollRoot, editor }: ThemeProps) {
   const p = ev0 ? partsIn(ev0.start, ev0.tz) : null;
   const dd = p ? `${String(p.d).padStart(2, '0')} · ${String(p.m + 1).padStart(2, '0')} · ${p.y}` : '';
 
+  // Foto sampul: bingkai gapura emas dengan sudut ukir, tepat sebelum salam.
+  const hero = (editor || hasPhoto(c.cover)) ? (
+    <div className={cx(s.coverPhoto, 'tg-reveal')}>
+      <div className={s.coverFrame}>
+        <Photo p={c.cover} cloud={data.cloud} label="Foto sampul" sizes="(min-width: 600px) 480px, 86vw" className={s.coverPhotoPh} eager />
+      </div>
+      <Divider />
+    </div>
+  ) : null;
+
   const deco: Deco = {
+    hero,
     title: ({ title, id }) => <div className={cx(s.title, 'tg-reveal')}><h2 id={id}>{title}</h2><Divider /></div>,
     panel: <Corners />,
     salamTop: <img className={s.damask} src={`${ORN}damask-emas`} alt="" aria-hidden="true" loading="lazy" />,

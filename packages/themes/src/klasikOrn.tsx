@@ -2,13 +2,13 @@ import { useId, useState } from 'react';
 import './ornaments.css';
 
 /**
- * Gunungan emas dari foto wayang kulit asli (diolah scripts/gunungan-emas.mjs, sumber di ORNAMEN.md).
+ * Gunungan berwarna asli dari foto wayang kulit (diolah scripts/gunungan-asli.mjs, sumber di ORNAMEN.md).
  * Bila gambar gagal dimuat, pakai SVG cadangan.
  */
 export function Gunungan({ width = 120, className, style }: { width?: number; className?: string; style?: React.CSSProperties }) {
   const [gagal, setGagal] = useState(false);
   if (gagal) return <GununganSVG width={width} className={className} style={style} />;
-  return <img src="/assets/invite/gunungan-emas.webp" width={width} height={Math.round(width * 1.71)} alt="" aria-hidden="true"
+  return <img src="/assets/invite/gunungan-asli.webp" width={width} height={Math.round(width * 1.71)} alt="" aria-hidden="true"
     className={className} style={style} decoding="async" onError={() => setGagal(true)} />;
 }
 

@@ -69,6 +69,11 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
   const T = (k: keyof typeof L, id: string) => { n++; return d.title({ n, eyebrow: lab[k][0], title: lab[k][1], id }); };
   const story = c.story ?? [];
   const finished = ev0 && new Date(ev0.start).getTime() < Date.now();
+  // Salam: isian pengguna menang; tidak diisi = bawaan template.
+  const salam = (c.salam ?? d.salam ?? "Assalamu'alaikum Warahmatullahi Wabarakatuh").trim();
+  const salamEnd = (c.salam_penutup ?? d.salamEnd ?? "Wassalamu'alaikum Warahmatullahi Wabarakatuh").trim();
+  // Kotak penanda foto hanya tampil di editor; di undangan, foto yang belum diunggah disembunyikan.
+  const gallery = editor ? c.gallery : c.gallery.filter(hasPhoto);
 
   return (
     <div className={s.body} ref={bodyRef}>
@@ -77,8 +82,8 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
       <section className={cx(s.sec, s.secSalam)}>
         <div className={cx(s.wrap, s.salam, 'tg-reveal')}>
           {d.salamTop}
-          {d.salam !== '' && <p className={s.salamHi}>{d.salam ?? "Assalamu'alaikum Warahmatullahi Wabarakatuh"}</p>}
-          {c.quote && <><blockquote className={s.ayat}>“{c.quote.Text}”</blockquote><cite className={s.cite}>{c.quote.Source}</cite></>}
+          {salam && <p className={s.salamHi}>{salam}</p>}
+          {c.quote?.Text?.trim() && <><blockquote className={s.ayat}>“{c.quote.Text}”</blockquote><cite className={s.cite}>{c.quote.Source}</cite></>}
           {d.divider}
           <p className={s.intro}>{c.intro}</p>
         </div>
@@ -93,7 +98,7 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
                 {i === 1 && <div className={s.amp} aria-hidden="true">&amp;</div>}
                 <article className={cx(s.panel, s.person, 'tg-reveal')}>
                   {d.panel}
-                  <Photo p={p.photo} cloud={data.cloud} label={i ? 'Foto mempelai wanita' : 'Foto mempelai pria'} className={s.photo} sizes="200px" />
+                  {(editor || hasPhoto(p.photo)) && <Photo p={p.photo} cloud={data.cloud} label={i ? 'Foto mempelai wanita' : 'Foto mempelai pria'} className={s.photo} sizes="200px" />}
                   <h3 className={s.short}>{p.short}</h3>
                   <p className={s.full}>{p.name}</p>
                   <p className={s.par}>{p.parents}</p>
@@ -150,14 +155,14 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
         </div>
       </section>
 
-      {c.gallery.length > 0 && (
+      {gallery.length > 0 && (
         <section className={cx(s.sec, s.secGallery)} aria-labelledby="kl-gal">
           <div className={s.wrap}>
             {T('gallery', 'kl-gal')}
             {c.gallery_note && <p className={s.note}>{c.gallery_note}</p>}
             <div className={s.gallery}>
-              {c.gallery.map((p, i) => <Photo key={i} p={p} cloud={data.cloud} label={`Galeri ${i + 1}`} className={s.gph} sizes="50vw" />)}
-              {d.galleryArt && c.gallery.length % 2 === 1 && <div className={s.art} aria-hidden="true">{d.galleryArt}</div>}
+              {gallery.map((p, i) => <Photo key={i} p={p} cloud={data.cloud} label={`Galeri ${i + 1}`} className={s.gph} sizes="50vw" />)}
+              {d.galleryArt && gallery.length % 2 === 1 && <div className={s.art} aria-hidden="true">{d.galleryArt}</div>}
             </div>
             {c.gallery_credit && <p className={s.credit}>{c.gallery_credit}</p>}
           </div>
@@ -258,7 +263,7 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
         <div className={cx(s.closingBox, 'tg-reveal')}>
           {d.closingTop}
           <p className={s.par}>Merupakan suatu kehormatan dan kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu. Mohon maaf bila ada kekurangan dalam undangan ini.</p>
-          {d.salamEnd !== '' && <p className={s.salamHi}>{d.salamEnd ?? "Wassalamu'alaikum Warahmatullahi Wabarakatuh"}</p>}
+          {salamEnd && <p className={s.salamHi}>{salamEnd}</p>}
           {d.closingNames ? d.closingNames(`${groom.short} & ${bride.short}`) : <p className={s.closingNames}>{groom.short} &amp; {bride.short}</p>}
         </div>
         {data.branding && <p className={s.foot}><a href="/?ref=footer">Dibuat dengan Lirasa</a></p>}
@@ -266,3 +271,6 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
     </div>
   );
 }
+
+/** Foto sudah diunggah (punya public_id atau url). */
+export const hasPhoto = (p?: { public_id?: string; url?: string }) => !!(p?.public_id || p?.url);

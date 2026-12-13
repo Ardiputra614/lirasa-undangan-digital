@@ -167,3 +167,9 @@
 .wishes li{position:relative;text-align:center;border-radius:56px 56px 8px 8px;border-color:var(--gold);padding:24px 18px 16px}
 .wishes li::before{content:"";position:absolute;top:-5px;left:50%;width:9px;height:9px;margin-left:-4.5px;transform:rotate(45deg);background:var(--gold)}
 @media (max-height:700px){.cover{padding-top:18px;padding-bottom:18px}.cover .gun{width:54px;margin-top:-8px}.cover .guest{margin-top:8px;padding-top:8px}}
+
+/* ---------- foto sampul ---------- */
+.coverPhoto{max-width:480px;margin:56px auto 0;padding:0 22px}
+.coverFrame{padding:8px;border:1px solid var(--gold);border-radius:999px 999px 6px 6px;box-shadow:0 0 0 4px var(--navy),0 0 0 5px color-mix(in srgb,var(--gold) 45%,transparent),0 24px 50px -24px rgba(0,0,0,.7)}
+.coverPhotoPh{aspect-ratio:4/5;border-radius:999px 999px 2px 2px;background:var(--navy3);color:var(--muted);justify-content:center;align-items:center}
+.coverPhoto .divider{margin-top:22px}

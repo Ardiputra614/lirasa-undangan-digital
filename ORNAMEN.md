@@ -57,7 +57,7 @@ Semua gambar ada di Cloudinary `mom5p8lb`. Lisensi juga tersimpan di *context* t
 | `emas-mawar`, `emas-dogwood`, `emas-kembang-sepatu` | Mewah | OpenClipart | **CC0 / domain publik** |
 | `marmer` | Mewah | Dibuat khusus untuk paket template (bebas dipakai) | bebas pakai |
 | `tandang/ornamen/src/*` (mawar, peony, melati, kamboja) | Romansa | WordPress Photo Directory, lihat tabel di atas | **CC0** |
-| `gunungan-emas.webp` | Kawung Emas: sampul, samping, penutup | Wayang kulit **Gunungan**, koleksi Tropenmuseum TMnr 2267-176, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:COLLECTIE_TROPENMUSEUM_Wajangfiguur_met_twee_slangen_dat_als_pauzefiguur_fungeert_TMnr_2267-176.jpg). Diubah: latar dan gagang dibuang, dicerminkan, diwarnai emas (`scripts/gunungan-emas.mjs`). | **CC BY-SA 3.0** (wajib atribusi; gambar olahan berlisensi sama) |
+| `gunungan-asli.webp` | Kawung Emas: sampul, samping, penutup | Wayang kulit **Gunungan**, koleksi Tropenmuseum TMnr 2267-176, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:COLLECTIE_TROPENMUSEUM_Wajangfiguur_met_twee_slangen_dat_als_pauzefiguur_fungeert_TMnr_2267-176.jpg). Diubah: latar dan gagang dibuang, dicerminkan, warna asli dipertahankan (`scripts/gunungan-asli.mjs`). | **CC BY-SA 3.0** (wajib atribusi; gambar olahan berlisensi sama) |
 | Gunungan SVG (`klasikOrn.tsx`) | cadangan bila gambar gagal dimuat | digambar sendiri | milik sendiri |
 
 File asli ornamen OpenClipart ada di `assets/ornamen-klasik/`.
