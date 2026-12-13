@@ -849,6 +849,8 @@ func (a *App) getOrder(w http.ResponseWriter, r *http.Request) {
 		if ok, _, _ := a.Limiter.Allow("verify:"+o.ReferenceID, 1, 5*time.Second); ok {
 			if v, err := a.Pay.Verify(r.Context(), o.ReferenceID, ""); err == nil {
 				o = v
+			} else if !errors.Is(err, payment.ErrNotPaid) && !errors.Is(err, payment.ErrOrderClosed) {
+				a.Log.Warn("cek status order ke iPaymu gagal", "ref", o.ReferenceID, "err", err)
 			}
 		}
 	}

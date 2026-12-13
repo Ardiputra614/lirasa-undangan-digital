@@ -301,7 +301,14 @@ func (s *Service) HandleCallback(ctx context.Context, cb *Callback, raw []byte) 
 		s.Log.Info("callback ulang untuk order yang masih pending, dicek ulang ke iPaymu", "key", key)
 	}
 	_, err = s.Verify(ctx, cb.ReferenceID, cb.TrxID)
-	if err != nil && !errors.Is(err, ErrNotPaid) {
+	switch {
+	case err == nil:
+		s.Log.Info("callback iPaymu: order lunas", "key", key, "ref", cb.ReferenceID)
+	case errors.Is(err, ErrNotPaid):
+		// Isi callback bilang berhasil, tetapi cek transaksi ke iPaymu belum lunas (misalnya tes notif dari dashboard).
+		s.Log.Info("callback iPaymu: transaksi belum lunas menurut cek ke iPaymu", "key", key, "ref", cb.ReferenceID, "callback_status", cb.StatusCode, "err", err)
+	case errors.Is(err, ErrOrderClosed):
+	default:
 		s.Log.Warn("callback iPaymu belum bisa menandai lunas", "key", key, "ref", cb.ReferenceID, "err", err)
 	}
 	// Callback ulang yang kalah cepat dari proses lain (order sudah lunas) tidak menimpa catatan "ok".
@@ -388,7 +395,8 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 		return s.expireOrder(ctx, o)
 	}
 	if !trx.IsPaid() {
-		return o, ErrNotPaid
+		// Status asli dari iPaymu ikut dibawa agar terlihat di log dan catatan payment_event.
+		return o, fmt.Errorf("%w: status iPaymu %d (%s), trx %s", ErrNotPaid, trx.Status, trx.StatusDesc, trx.TransactionID)
 	}
 	paidAt := trx.PaidAt
 	if paidAt.IsZero() {
