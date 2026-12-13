@@ -430,7 +430,7 @@ func (a *App) addMedia(w http.ResponseWriter, r *http.Request) {
 		FocalX        *float64 `json:"focal_x"`
 		FocalY        *float64 `json:"focal_y"`
 	}
-	if err := readJSON(r, &in); err != nil || !strings.HasPrefix(in.PublicID, "tandang/inv/"+inv.ID+"/") {
+	if err := readJSON(r, &in); err != nil || !(strings.HasPrefix(in.PublicID, media.Folder(inv.ID)+"/") || strings.HasPrefix(in.PublicID, media.OldPrefix+inv.ID+"/")) {
 		writeErr(w, 422, "public_id harus berada di folder undangan ini")
 		return
 	}
