@@ -50,8 +50,16 @@ type Transaction struct {
 	ReferenceID   string
 	Status        int // 1 = berhasil, 6 = berhasil (belum settle), 0 = pending, -2 = kedaluwarsa
 	StatusDesc    string
-	Amount        int
+	Amount        int // total yang dibayar pembeli; termasuk biaya bila biaya dibebankan ke pembeli
+	Fee           int // biaya iPaymu untuk transaksi ini
 	PaidAt        time.Time
+}
+
+// Covers: transaksi ini membayar tagihan want secara penuh. Bila biaya iPaymu dibebankan ke pembeli,
+// Amount = tagihan + Fee, jadi tagihan dicocokkan dengan Amount - Fee. Selain dua bentuk itu ditolak,
+// sehingga pembayaran kurang tetap tidak bisa lolos.
+func (t *Transaction) Covers(want int) bool {
+	return t.Amount == want || (t.Fee > 0 && t.Amount-t.Fee == want)
 }
 
 func (t *Transaction) IsPaid() bool    { return t.Status == 1 || t.Status == 6 }
@@ -169,6 +177,7 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 			Status        int         `json:"Status"`
 			StatusDesc    string      `json:"StatusDesc"`
 			Amount        json.Number `json:"Amount"`
+			Fee           json.Number `json:"Fee"`
 			SuccessDate   string      `json:"SuccessDate"`
 		} `json:"Data"`
 	}
@@ -179,12 +188,14 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 		return nil, fmt.Errorf("ipaymu transaction: %d %s", res.Status, res.Message)
 	}
 	amt, _ := res.Data.Amount.Float64()
+	fee, _ := res.Data.Fee.Float64()
 	t := &Transaction{
 		TransactionID: res.Data.TransactionID.String(),
 		ReferenceID:   res.Data.ReferenceID,
 		Status:        res.Data.Status,
 		StatusDesc:    res.Data.StatusDesc,
 		Amount:        int(amt),
+		Fee:           int(fee),
 	}
 	if ts, err := time.ParseInLocation("2006-01-02 15:04:05", res.Data.SuccessDate, time.FixedZone("WIB", 7*3600)); err == nil {
 		t.PaidAt = ts

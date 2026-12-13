@@ -374,8 +374,8 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 	if trx.ReferenceID != o.ReferenceID {
 		return nil, ErrRefMismatch
 	}
-	if trx.Amount != o.Amount-o.Discount {
-		return nil, fmt.Errorf("%w: tagihan %d, iPaymu %d", ErrAmountMismatch, o.Amount-o.Discount, trx.Amount)
+	if !trx.Covers(o.Amount - o.Discount) {
+		return nil, fmt.Errorf("%w: tagihan %d, iPaymu %d (biaya %d)", ErrAmountMismatch, o.Amount-o.Discount, trx.Amount, trx.Fee)
 	}
 	if trx.IsExpired() {
 		return s.expireOrder(ctx, o)
