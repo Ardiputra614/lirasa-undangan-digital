@@ -32,7 +32,7 @@ export function Checkout({ id }: { id: string }) {
 
   const checkPromo = async () => {
     setErr('');
-    try { setPromoRes(await api('POST', '/promo/check', { code: promo, package: pkg })); } catch (e) { setPromoRes(null); setErr((e as Error).message); }
+    try { setPromoRes(await api('POST', '/promo/check', { code: promo, package: pkg, invitation_id: id })); } catch (e) { setPromoRes(null); setErr((e as Error).message); }
   };
   const pay = async () => {
     setBusy(true); setErr('');

@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { rupiah } from '@lirasa/schema';
 import { api } from '../api';
 import ThemesAdmin from './ThemesAdmin';
+import PromoAdmin from './PromoAdmin';
 import { Badge, Button, Card, Notice, Shell, Spinner, StatusBadge, cx, fmtDateTime, useAuth, useHalaman } from '../ui';
 
-const TABS = ['Order', 'Tema', 'Pengguna', 'Pengaturan', 'Moderasi', 'Audit'] as const;
+const TABS = ['Order', 'Promo', 'Tema', 'Pengguna', 'Pengaturan', 'Moderasi', 'Audit'] as const;
 const ROLES = ['customer', 'reseller', 'admin', 'superadmin'] as const;
 const ROLE_LABEL: Record<string, string> = { customer: 'Customer', reseller: 'Reseller', admin: 'Admin', superadmin: 'Superadmin' };
 
@@ -98,6 +99,7 @@ export default function Admin() {
         </Card>
       )}
 
+      {tab === 'Promo' && <PromoAdmin canEdit={isSuper} />}
       {tab === 'Tema' && <ThemesAdmin />}
 
       {tab === 'Pengguna' && (

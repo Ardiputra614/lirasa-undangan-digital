@@ -124,8 +124,8 @@ func seed(ctx context.Context, a *httpapi.App) {
 		_ = st.CreateWish(ctx, &domain.Wish{InvitationID: inv.ID, Name: "Dimas & Laras", Message: "Selamat, Raka dan Sekar. Semoga rumah kalian selalu ramai tawa."})
 	}
 
-	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "PAMERAN10", Kind: "percent", Value: 10, Quota: 100})
-	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "TANDANG25", Kind: "nominal", Value: 25000, Quota: 50})
+	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "PAMERAN10", Kind: "percent", Value: 10, Quota: domain.IntPtr(100), Active: true})
+	_ = st.UpsertPromo(ctx, &domain.PromoCode{Code: "TANDANG25", Kind: "nominal", Value: 25000, Quota: domain.IntPtr(50), Active: true})
 
 	o := &domain.Order{ReferenceID: "TDG-261122-8F3A21C0", InvitationID: main.ID, UserID: owner.ID, Package: domain.PkgSignature, Kind: "new",
 		Amount: 249000, Discount: 24900, PromoCode: "PAMERAN10", Status: domain.OrderPaid, GatewayRef: "470001", PaidAt: &paid, ExpiresAt: paid.Add(24 * time.Hour)}

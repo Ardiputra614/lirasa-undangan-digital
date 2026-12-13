@@ -135,7 +135,7 @@ func conformance(t *testing.T, s Store, mem bool) {
 		t.Fatalf("list event: %v %v", l, err)
 	}
 	until := time.Now().Add(time.Hour)
-	must(s.UpsertPromo(ctx, &domain.PromoCode{Code: "UJI" + suffix, Kind: "percent", Value: 10, Quota: 1, ValidUntil: &until}), "promo")
+	must(s.UpsertPromo(ctx, &domain.PromoCode{Code: "UJI" + suffix, Kind: "percent", Value: 10, Quota: domain.IntPtr(1), Active: true, ValidUntil: &until}), "promo")
 	must(s.ConsumePromo(ctx, "UJI"+suffix), "consume promo")
 	if s.ConsumePromo(ctx, "UJI"+suffix) == nil {
 		t.Fatal("kuota promo habis harus ditolak")

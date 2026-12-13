@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -303,28 +304,62 @@ type Order struct {
 }
 
 type PromoCode struct {
-	Code       string     `json:"code"`
-	Kind       string     `json:"kind"` // percent | nominal
-	Value      int        `json:"value"`
-	Quota      int        `json:"quota"`
-	Used       int        `json:"used"`
-	ValidUntil *time.Time `json:"valid_until,omitempty"`
+	Code         string     `json:"code"`
+	Description  string     `json:"description"`
+	Kind         string     `json:"kind"` // percent | nominal
+	Value        int        `json:"value"`
+	MaxDiscount  *int       `json:"max_discount"`   // batas potongan untuk jenis persen; nil = tanpa batas
+	MinAmount    int        `json:"min_amount"`     // minimal harga (sebelum diskon) agar kode berlaku
+	Quota        *int       `json:"quota"`          // total pemakaian; nil = tanpa batas
+	Used         int        `json:"used"`
+	PerUserLimit *int       `json:"per_user_limit"` // pemakaian per pengguna; nil = tanpa batas
+	Packages     []Package  `json:"packages"`       // paket yang boleh; kosong = semua paket
+	Active       bool       `json:"active"`
+	ValidFrom    *time.Time `json:"valid_from,omitempty"`
+	ValidUntil   *time.Time `json:"valid_until,omitempty"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 var ErrPromoInvalid = errors.New("kode promo tidak berlaku")
 
-// Discount menghitung potongan, tidak pernah melebihi harga.
-func (p *PromoCode) Discount(price int, now time.Time) (int, error) {
+// Exhausted: kuota total sudah habis.
+func (p *PromoCode) Exhausted() bool { return p.Quota != nil && p.Used >= *p.Quota }
+
+// Discount memeriksa kode (aktif, masa berlaku, kuota, paket, minimal belanja) lalu menghitung potongan
+// untuk harga yang benar-benar ditagih. Potongan tidak pernah melebihi harga.
+func (p *PromoCode) Discount(price int, pkg Package, now time.Time) (int, error) {
 	if p == nil {
 		return 0, nil
 	}
-	if p.Used >= p.Quota || (p.ValidUntil != nil && now.After(*p.ValidUntil)) {
-		return 0, ErrPromoInvalid
+	switch {
+	case !p.Active:
+		return 0, fmt.Errorf("%w: kode sudah tidak aktif", ErrPromoInvalid)
+	case p.ValidFrom != nil && now.Before(*p.ValidFrom):
+		return 0, fmt.Errorf("%w: kode belum bisa dipakai", ErrPromoInvalid)
+	case p.ValidUntil != nil && now.After(*p.ValidUntil):
+		return 0, fmt.Errorf("%w: masa berlaku sudah berakhir", ErrPromoInvalid)
+	case p.Exhausted():
+		return 0, fmt.Errorf("%w: kuota sudah habis", ErrPromoInvalid)
+	}
+	if len(p.Packages) > 0 {
+		ok := false
+		for _, x := range p.Packages {
+			ok = ok || x == pkg
+		}
+		if !ok {
+			return 0, fmt.Errorf("%w: tidak berlaku untuk paket %s", ErrPromoInvalid, Packages[pkg].Name)
+		}
+	}
+	if price < p.MinAmount {
+		return 0, fmt.Errorf("%w: minimal belanja Rp%s", ErrPromoInvalid, Thousands(p.MinAmount))
 	}
 	d := 0
 	switch p.Kind {
 	case "percent":
 		d = price * p.Value / 100
+		if p.MaxDiscount != nil && d > *p.MaxDiscount {
+			d = *p.MaxDiscount
+		}
 	case "nominal":
 		d = p.Value
 	default:
@@ -334,6 +369,24 @@ func (p *PromoCode) Discount(price int, now time.Time) (int, error) {
 		d = price
 	}
 	return d, nil
+}
+
+// Thousands memformat angka dengan pemisah ribuan titik (249000 -> "249.000").
+func Thousands(n int) string {
+	s := fmt.Sprint(n)
+	neg := strings.HasPrefix(s, "-")
+	s = strings.TrimPrefix(s, "-")
+	var b strings.Builder
+	for i := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteByte(s[i])
+	}
+	if neg {
+		return "-" + b.String()
+	}
+	return b.String()
 }
 
 var ErrNotUpgrade = errors.New("paket tujuan harus lebih tinggi dari paket sekarang")
@@ -429,3 +482,6 @@ var DefaultSiteSettings = SiteSettings{
 	BlogURL:       "",
 	FooterText:    "© Lirasa — Undangan Digital",
 }
+
+// IntPtr: pembantu untuk kolom opsional seperti kuota promo.
+func IntPtr(n int) *int { return &n }

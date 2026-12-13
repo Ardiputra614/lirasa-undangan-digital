@@ -113,6 +113,74 @@ func (s *Service) CancelOrder(ctx context.Context, ref, actor string) (*domain.O
 	return out, nil
 }
 
+// quote menentukan jenis order dan harga yang ditagih untuk undangan ini: baru = harga paket,
+// upgrade = selisih harga paket, extend = biaya perpanjangan paket yang sama.
+func quote(inv *domain.Invitation, pkg domain.Package, kind string) (int, domain.Package, string, error) {
+	switch {
+	case kind == "extend":
+		if inv.Status != domain.StatusActive && inv.Status != domain.StatusExpired {
+			return 0, pkg, kind, domain.ErrInvalidTransition
+		}
+		return domain.ExtendPrice, inv.Package, kind, nil
+	case inv.Status == domain.StatusActive:
+		price, err := domain.UpgradePrice(inv.Package, pkg)
+		return price, pkg, "upgrade", err
+	case inv.Status == domain.StatusDraft || inv.Status == domain.StatusPendingPayment:
+		if !pkg.Sellable() {
+			return 0, pkg, "new", ErrBadPackage
+		}
+		return domain.Packages[pkg].Price, pkg, "new", nil
+	default:
+		return 0, pkg, kind, domain.ErrInvalidTransition
+	}
+}
+
+// promoDiscount memeriksa kode promo (aktif, masa berlaku, kuota, paket, minimal belanja, batas per pengguna)
+// dan menghitung potongan untuk harga yang ditagih. Kode kosong = tanpa potongan.
+func (s *Service) promoDiscount(ctx context.Context, code, userID string, price int, pkg domain.Package, now time.Time) (int, error) {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return 0, nil
+	}
+	p, err := s.Store.GetPromo(ctx, code)
+	if err != nil {
+		return 0, domain.ErrPromoInvalid
+	}
+	d, err := p.Discount(price, pkg, now)
+	if err != nil {
+		return 0, err
+	}
+	if p.PerUserLimit != nil && userID != "" {
+		n, err := s.Store.CountPromoUses(ctx, p.Code, userID)
+		if err != nil {
+			return 0, err
+		}
+		if n >= *p.PerUserLimit {
+			return 0, fmt.Errorf("%w: batas pemakaian untuk akun Anda sudah tercapai", domain.ErrPromoInvalid)
+		}
+	}
+	return d, nil
+}
+
+// PromoPreview: potongan dan total yang akan ditagih bila kode dipakai, dihitung sama persis dengan Checkout.
+// Tanpa undangan (invitationID kosong), harga paket penuh dipakai.
+func (s *Service) PromoPreview(ctx context.Context, invitationID, userID string, pkg domain.Package, kind, code string) (price, discount int, err error) {
+	price = domain.Packages[pkg].Price
+	if invitationID != "" {
+		inv, err := s.Store.GetInvitation(ctx, invitationID)
+		if err != nil {
+			return 0, 0, err
+		}
+		if price, pkg, _, err = quote(inv, pkg, kind); err != nil {
+			return 0, 0, err
+		}
+	} else if !pkg.Sellable() {
+		return 0, 0, ErrBadPackage
+	}
+	discount, err = s.promoDiscount(ctx, code, userID, price, pkg, s.Now())
+	return price, discount, err
+}
+
 // Checkout membuat order dengan harga terkunci lalu meminta URL pembayaran ke iPaymu.
 func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, error) {
 	now := s.Now()
@@ -123,28 +191,9 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 	if inv.Status == domain.StatusArchived {
 		return nil, ErrArchived
 	}
-	kind := in.Kind
-	var price int
-	pkg := in.Package
-	switch {
-	case kind == "extend":
-		if inv.Status != domain.StatusActive && inv.Status != domain.StatusExpired {
-			return nil, domain.ErrInvalidTransition
-		}
-		price, pkg = domain.ExtendPrice, inv.Package
-	case inv.Status == domain.StatusActive:
-		kind = "upgrade"
-		if price, err = domain.UpgradePrice(inv.Package, pkg); err != nil {
-			return nil, err
-		}
-	case inv.Status == domain.StatusDraft || inv.Status == domain.StatusPendingPayment:
-		kind = "new"
-		if !pkg.Sellable() {
-			return nil, ErrBadPackage
-		}
-		price = domain.Packages[pkg].Price
-	default:
-		return nil, domain.ErrInvalidTransition
+	price, pkg, kind, err := quote(inv, in.Package, in.Kind)
+	if err != nil {
+		return nil, err
 	}
 	// Tolak sebelum bayar bila daftar tamu atau isi undangan melebihi batas paket.
 	if kind != "extend" {
@@ -168,15 +217,9 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 	} else if reuse != nil {
 		return reuse, nil
 	}
-	discount := 0
-	if in.PromoCode != "" {
-		p, err := s.Store.GetPromo(ctx, in.PromoCode)
-		if err != nil {
-			return nil, domain.ErrPromoInvalid
-		}
-		if discount, err = p.Discount(price, now); err != nil {
-			return nil, err
-		}
+	discount, err := s.promoDiscount(ctx, in.PromoCode, in.UserID, price, pkg, now)
+	if err != nil {
+		return nil, err
 	}
 
 	o := &domain.Order{
