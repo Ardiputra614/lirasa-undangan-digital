@@ -298,7 +298,14 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 		return o, ErrOrderClosed
 	}
 	if trxID == "" {
-		trxID = o.GatewayRef
+		// Yang tersimpan di GatewayRef setelah checkout adalah SessionID iPaymu, bukan ID transaksi.
+		// Cari ID transaksinya lewat riwayat iPaymu berdasarkan referenceId kita.
+		if trxID, err = s.Gateway.FindByReference(ctx, ref, o.CreatedAt.Add(-24*time.Hour)); err != nil {
+			return nil, err
+		}
+		if trxID == "" {
+			return o, ErrNotPaid // belum ada transaksi di iPaymu
+		}
 	}
 	trx, err := s.Gateway.CheckTransaction(ctx, trxID)
 	if err != nil {
