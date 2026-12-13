@@ -242,16 +242,33 @@ func (s *Service) HandleCallback(ctx context.Context, cb *Callback, raw []byte) 
 	if err != nil {
 		return err
 	}
-	if !inserted {
-		s.Log.Info("callback duplikat diabaikan", "key", key)
-		return nil
+	retry := !inserted
+	if retry {
+		// Callback yang sama pernah tercatat. Abaikan hanya bila order-nya sudah tidak pending (sudah diproses).
+		// Bila percobaan sebelumnya gagal (cek ke iPaymu error, server restart, panic), order masih pending
+		// dan kiriman ulang dari iPaymu harus diproses lagi; kalau tidak, order itu tidak pernah lunas.
+		o, err := s.Store.GetOrderByRef(ctx, cb.ReferenceID)
+		if errors.Is(err, store.ErrNotFound) || (err == nil && o.Status != domain.OrderPending) {
+			s.Log.Info("callback duplikat diabaikan", "key", key)
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		s.Log.Info("callback ulang untuk order yang masih pending, dicek ulang ke iPaymu", "key", key)
 	}
 	_, err = s.Verify(ctx, cb.ReferenceID, cb.TrxID)
-	note := "ok"
-	if err != nil {
-		note = err.Error()
+	if err != nil && !errors.Is(err, ErrNotPaid) {
+		s.Log.Warn("callback iPaymu belum bisa menandai lunas", "key", key, "ref", cb.ReferenceID, "err", err)
 	}
-	_ = s.Store.UpdatePaymentEvent(ctx, key, err == nil, note)
+	// Callback ulang yang kalah cepat dari proses lain (order sudah lunas) tidak menimpa catatan "ok".
+	if !(retry && errors.Is(err, ErrOrderClosed)) {
+		note := "ok"
+		if err != nil {
+			note = err.Error()
+		}
+		_ = s.Store.UpdatePaymentEvent(ctx, key, err == nil, note)
+	}
 	if errors.Is(err, ErrOrderClosed) || errors.Is(err, store.ErrNotFound) {
 		s.flagLatePayment(ctx, cb)
 	}
