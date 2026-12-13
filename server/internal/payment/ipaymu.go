@@ -51,15 +51,21 @@ type Transaction struct {
 	Status        int // 1 = berhasil, 6 = berhasil (belum settle), 0 = pending, -2 = kedaluwarsa
 	StatusDesc    string
 	Amount        int // total yang dibayar pembeli; termasuk biaya bila biaya dibebankan ke pembeli
-	Fee           int // biaya iPaymu untuk transaksi ini
+	Fee           int // total biaya admin iPaymu untuk transaksi ini
+	SubTotal      int // harga produk sebelum biaya, bila dikirim iPaymu (0 = tidak ada)
 	PaidAt        time.Time
 }
 
-// Covers: transaksi ini membayar tagihan want secara penuh. Bila biaya iPaymu dibebankan ke pembeli,
-// Amount = tagihan + Fee, jadi tagihan dicocokkan dengan Amount - Fee. Selain dua bentuk itu ditolak,
-// sehingga pembayaran kurang tetap tidak bisa lolos.
+// Covers: transaksi ini membayar tagihan want secara penuh.
+// Fee dari iPaymu adalah total biaya admin, dan sebagian bisa dibebankan ke pembeli (contoh produksi:
+// tagihan 75.000, pembeli membayar 76.350, Fee 1.725). Karena itu yang dicek: pembeli membayar paling
+// sedikit tagihan, dan kelebihannya tidak melebihi total biaya. Bayar kurang tetap ditolak.
+// Bila iPaymu mengirim SubTotal (harga produk sebelum biaya), nilainya juga harus sama dengan tagihan.
 func (t *Transaction) Covers(want int) bool {
-	return t.Amount == want || (t.Fee > 0 && t.Amount-t.Fee == want)
+	if t.SubTotal > 0 && t.SubTotal != want {
+		return false
+	}
+	return t.Amount >= want && t.Amount-want <= t.Fee
 }
 
 func (t *Transaction) IsPaid() bool    { return t.Status == 1 || t.Status == 6 }
@@ -178,6 +184,7 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 			StatusDesc    string      `json:"StatusDesc"`
 			Amount        json.Number `json:"Amount"`
 			Fee           json.Number `json:"Fee"`
+			SubTotal      json.Number `json:"SubTotal"`
 			SuccessDate   string      `json:"SuccessDate"`
 		} `json:"Data"`
 	}
@@ -189,6 +196,7 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 	}
 	amt, _ := res.Data.Amount.Float64()
 	fee, _ := res.Data.Fee.Float64()
+	sub, _ := res.Data.SubTotal.Float64()
 	t := &Transaction{
 		TransactionID: res.Data.TransactionID.String(),
 		ReferenceID:   res.Data.ReferenceID,
@@ -196,6 +204,7 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 		StatusDesc:    res.Data.StatusDesc,
 		Amount:        int(amt),
 		Fee:           int(fee),
+		SubTotal:      int(sub),
 	}
 	if ts, err := time.ParseInLocation("2006-01-02 15:04:05", res.Data.SuccessDate, time.FixedZone("WIB", 7*3600)); err == nil {
 		t.PaidAt = ts
