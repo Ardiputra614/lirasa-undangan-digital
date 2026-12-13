@@ -53,10 +53,11 @@ type Transaction struct {
 	Amount        int // total yang dibayar pembeli; termasuk biaya bila biaya dibebankan ke pembeli
 	Fee           int // total biaya admin iPaymu untuk transaksi ini
 	SubTotal      int // harga produk sebelum biaya, bila dikirim iPaymu (0 = tidak ada)
+	SessionID     string
 	PaidAt        time.Time
 }
 
-// Covers: transaksi ini membayar tagihan want secara penuh.
+// Covers: perkiraan apakah nominal transaksi sesuai tagihan want. Hanya untuk catatan log, bukan syarat lunas.
 // Fee dari iPaymu adalah total biaya admin, dan sebagian bisa dibebankan ke pembeli (contoh produksi:
 // tagihan 75.000, pembeli membayar 76.350, Fee 1.725). Karena itu yang dicek: pembeli membayar paling
 // sedikit tagihan, dan kelebihannya tidak melebihi total biaya. Bayar kurang tetap ditolak.
@@ -179,6 +180,7 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 		Message string `json:"Message"`
 		Data    struct {
 			TransactionID json.Number `json:"TransactionId"`
+			SessionID     string      `json:"SessionId"`
 			ReferenceID   string      `json:"ReferenceId"`
 			Status        int         `json:"Status"`
 			StatusDesc    string      `json:"StatusDesc"`
@@ -199,6 +201,7 @@ func (c *IPaymu) CheckTransaction(ctx context.Context, trxID string) (*Transacti
 	sub, _ := res.Data.SubTotal.Float64()
 	t := &Transaction{
 		TransactionID: res.Data.TransactionID.String(),
+		SessionID:     res.Data.SessionID,
 		ReferenceID:   res.Data.ReferenceID,
 		Status:        res.Data.Status,
 		StatusDesc:    res.Data.StatusDesc,
