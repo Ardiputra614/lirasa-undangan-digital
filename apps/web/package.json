@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "cd ../.. && npm install --include=dev --no-audit --no-fund && THEMES_API= npm run build"
+    "build": "cd ../.. && npx --yes pnpm@9.12.0 install --frozen-lockfile --prod=false && THEMES_API= npm run build"
   }
 }
