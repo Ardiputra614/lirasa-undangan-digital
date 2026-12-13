@@ -8,7 +8,7 @@ import './ornaments.css';
 export function Gunungan({ width = 120, className, style }: { width?: number; className?: string; style?: React.CSSProperties }) {
   const [gagal, setGagal] = useState(false);
   if (gagal) return <GununganSVG width={width} className={className} style={style} />;
-  return <img src="/assets/invite/gunungan-asli.webp" width={width} height={Math.round(width * 1.71)} alt="" aria-hidden="true"
+  return <img src="/assets/invite/gunungan-asli.webp" width={width} height={Math.round((width * 474) / 280)} alt="" aria-hidden="true"
     className={className} style={style} decoding="async" onError={() => setGagal(true)} />;
 }
 
