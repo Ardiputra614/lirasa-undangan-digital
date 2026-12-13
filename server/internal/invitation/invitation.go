@@ -302,6 +302,59 @@ func (s *Service) AddGuest(ctx context.Context, inv *domain.Invitation, name, ph
 	return g, nil
 }
 
+// ErrGuestMissing: tamu tidak ada di undangan ini.
+var ErrGuestMissing = fmt.Errorf("%w: tamu", store.ErrNotFound)
+
+// UpdateGuest mengubah isian tamu. Field nil tidak diubah. Lihat Store.UpdateGuest untuk aturan nama.
+func (s *Service) UpdateGuest(ctx context.Context, inv *domain.Invitation, guestID string, name, phone, group *string, pax *int) (*domain.Guest, error) {
+	gs, err := s.Store.ListGuests(ctx, inv.ID)
+	if err != nil {
+		return nil, err
+	}
+	var g *domain.Guest
+	for i := range gs {
+		if gs[i].ID == guestID {
+			g = &gs[i]
+			break
+		}
+	}
+	if g == nil {
+		return nil, ErrGuestMissing
+	}
+	if name != nil {
+		n := strings.TrimSpace(*name)
+		if n == "" {
+			return nil, domain.ErrNameEmpty
+		}
+		if len([]rune(n)) > 120 {
+			return nil, domain.ErrTooLong
+		}
+		g.Name = n
+	}
+	if phone != nil {
+		g.Phone = ""
+		if p := normalizeLoose(*phone); p != "" {
+			g.Phone = s.EncryptPhone(p)
+		}
+	}
+	if group != nil {
+		g.Group = strings.TrimSpace(*group)
+		if len([]rune(g.Group)) > 60 {
+			return nil, domain.ErrTooLong
+		}
+	}
+	if pax != nil {
+		if *pax < 1 || *pax > 20 {
+			return nil, fmt.Errorf("%w: kuota orang 1 sampai 20", domain.ErrPaxQuota)
+		}
+		g.PaxQuota = *pax
+	}
+	if err := s.Store.UpdateGuest(ctx, inv.ID, g); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
 func normalizeLoose(p string) string {
 	var b strings.Builder
 	for _, r := range p {

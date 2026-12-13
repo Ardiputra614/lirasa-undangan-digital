@@ -65,7 +65,7 @@ func (a *App) routes(m *http.ServeMux) {
 
 	// Tamu (US-03)
 	m.HandleFunc("GET /api/v1/invitations/{id}/guests", a.requireUser(a.listGuests))
-	m.HandleFunc("PATCH /api/v1/invitations/{id}/guests/{gid}", a.requireUser(a.renameGuest))
+	m.HandleFunc("PATCH /api/v1/invitations/{id}/guests/{gid}", a.requireUser(a.updateGuest))
 	m.HandleFunc("DELETE /api/v1/invitations/{id}/guests/{gid}", a.requireUser(a.deleteGuest))
 	m.HandleFunc("POST /api/v1/invitations/{id}/guests", a.requireUser(a.addGuest))
 	m.HandleFunc("POST /api/v1/invitations/{id}/guests/import", a.requireUser(a.importGuests))
@@ -581,20 +581,38 @@ func (a *App) importGuests(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, res)
 }
 
-// renameGuest dan deleteGuest hanya untuk link yang belum dibuka, agar kuota nama tidak bisa diputar.
-func (a *App) renameGuest(w http.ResponseWriter, r *http.Request) {
+// updateGuest: nama, nomor WA, grup, dan kuota orang. Nama hanya bisa diganti selama link belum dibuka,
+// agar kuota nama tidak bisa diputar; isian lain tetap bisa diubah. Nomor hanya diganti bila dikirim
+// (dashboard hanya menerima nomor tersamar), dan string kosong menghapus nomor.
+func (a *App) updateGuest(w http.ResponseWriter, r *http.Request) {
 	inv := a.loadEditable(w, r)
 	if inv == nil {
 		return
 	}
 	var in struct {
-		Name string `json:"name"`
+		Name     *string `json:"name"`
+		Phone    *string `json:"phone"`
+		Group    *string `json:"group"`
+		PaxQuota *int    `json:"pax_quota"`
 	}
-	if err := readJSON(r, &in); err != nil || strings.TrimSpace(in.Name) == "" {
-		a.fail(w, domain.ErrNameEmpty)
+	if err := readJSON(r, &in); err != nil {
+		writeErr(w, 400, "format tidak valid")
 		return
 	}
-	a.guestChanged(w, a.Store.RenameGuest(r.Context(), inv.ID, r.PathValue("gid"), strings.TrimSpace(in.Name)))
+	g, err := a.Inv.UpdateGuest(r.Context(), inv, r.PathValue("gid"), in.Name, in.Phone, in.Group, in.PaxQuota)
+	if errors.Is(err, invitation.ErrGuestMissing) {
+		writeErr(w, 404, "tamu tidak ditemukan")
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		writeErr(w, 409, "link sudah dibuka tamu, nama tidak bisa diubah. Nomor, grup, dan kuota tetap bisa diubah")
+		return
+	}
+	if err != nil {
+		a.fail(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "guest_id": g.ID})
 }
 
 func (a *App) deleteGuest(w http.ResponseWriter, r *http.Request) {
@@ -604,6 +622,10 @@ func (a *App) deleteGuest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) guestChanged(w http.ResponseWriter, err error) {
+	if errors.Is(err, invitation.ErrGuestMissing) {
+		writeErr(w, 404, "tamu tidak ditemukan")
+		return
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeErr(w, 409, "link sudah dibuka tamu, nama tidak bisa diubah atau dihapus")
 		return

@@ -45,8 +45,10 @@ type Store interface {
 	ListGuests(ctx context.Context, invitationID string) ([]domain.Guest, error)
 	GetGuestByToken(ctx context.Context, invitationID, token string) (*domain.Guest, error)
 	MarkGuestOpened(ctx context.Context, guestID string) error
-	// RenameGuest/DeleteGuest: ErrNotFound bila tidak ada atau link sudah dibuka.
-	RenameGuest(ctx context.Context, invitationID, guestID, name string) error
+	// UpdateGuest mengganti nama, nomor (terenkripsi), grup, dan kuota orang. Nama hanya boleh berubah selama
+	// link belum dibuka; isian lain boleh kapan saja. ErrNotFound bila tamu tidak ada atau nama diubah setelah dibuka.
+	// DeleteGuest: ErrNotFound bila tidak ada atau link sudah dibuka.
+	UpdateGuest(ctx context.Context, invitationID string, g *domain.Guest) error
 	DeleteGuest(ctx context.Context, invitationID, guestID string) error
 	CountOpenedGuests(ctx context.Context, invitationID string) (int, error)
 

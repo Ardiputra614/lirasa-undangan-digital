@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -499,5 +501,70 @@ func TestGetOrderWithoutInvitationDoesNotPanic(t *testing.T) {
 	w := c.do("GET", "/api/v1/orders/"+o.ReferenceID, "")
 	if w.Code != 404 {
 		t.Fatalf("order tanpa undangan harus 404, dapat %d %s", w.Code, w.Body)
+	}
+}
+
+func TestLinkPreviewImage(t *testing.T) {
+	a, st, _ := newApp(t)
+	ctx := context.Background()
+	_ = os.MkdirAll(filepath.Join(a.Cfg.WebDist, "og", "tema"), 0o755)
+	_ = os.WriteFile(filepath.Join(a.Cfg.WebDist, "og", "tema", "mewah.jpg"), []byte("jpg"), 0o644)
+	inv, _ := a.Inv.CreateFromTheme(ctx, "mewah", "")
+	g, _ := a.Inv.AddGuest(ctx, inv, "Pak Andi", "", "", 2)
+	anon := &client{h: a.Handler()}
+	for _, p := range []string{"/" + inv.Slug, "/" + inv.Slug + "?to=" + g.Token} {
+		if b := anon.do("GET", p, "").Body.String(); !strings.Contains(b, `og:image" content="`+a.Cfg.PublicURL+`/og/tema/mewah.jpg"`) {
+			t.Fatalf("tanpa cover, pratinjau link harus gambar tema (%s)", p)
+		}
+	}
+	_, _ = st.UpdateInvitation(ctx, inv.ID, func(i *domain.Invitation) error {
+		var m map[string]any
+		_ = json.Unmarshal(i.Content, &m)
+		m["cover"] = map[string]any{"public_id": "lirasa/cover-uji"}
+		i.Content, _ = json.Marshal(m)
+		return nil
+	})
+	if b := anon.do("GET", "/"+inv.Slug+"?to="+g.Token, "").Body.String(); !strings.Contains(b, "lirasa/cover-uji") || strings.Contains(b, "og/tema/mewah.jpg") {
+		t.Fatal("dengan cover, pratinjau link harus foto cover")
+	}
+}
+
+func TestUpdateGuestAllFields(t *testing.T) {
+	a, st, _ := newApp(t)
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"botanikal"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/invitations/"+inv.ID+"/guests", `{"name":"Budi","phone":"0812 1111 2222","group":"Kantor","pax_quota":2}`)
+	var add struct{ Guest domain.Guest }
+	_ = json.Unmarshal(w.Body.Bytes(), &add)
+	gp := "/api/v1/invitations/" + inv.ID + "/guests/" + add.Guest.ID
+	if w := c.do("PATCH", gp, `{"name":"Budi Santoso","phone":"0813 9999 8888","group":"Keluarga","pax_quota":4}`); w.Code != 200 {
+		t.Fatalf("ubah tamu: %d %s", w.Code, w.Body)
+	}
+	list := func() map[string]any {
+		var out struct{ Guests []map[string]any }
+		_ = json.Unmarshal(c.do("GET", "/api/v1/invitations/"+inv.ID+"/guests", "").Body.Bytes(), &out)
+		return out.Guests[0]
+	}
+	g := list()
+	if g["name"] != "Budi Santoso" || g["group"] != "Keluarga" || g["pax_quota"] != float64(4) || !strings.HasPrefix(g["phone"].(string), "62813") {
+		t.Fatalf("isian tidak tersimpan: %v", g)
+	}
+	// Tanpa field phone, nomor tetap; pax di luar 1..20 ditolak.
+	if w := c.do("PATCH", gp, `{"group":"Teman"}`); w.Code != 200 || !strings.HasPrefix(list()["phone"].(string), "62813") {
+		t.Fatalf("nomor harus tetap bila tidak dikirim: %d", w.Code)
+	}
+	if w := c.do("PATCH", gp, `{"pax_quota":0}`); w.Code != 422 {
+		t.Fatalf("kuota 0 harus ditolak: %d", w.Code)
+	}
+	// Setelah link dibuka: nama terkunci, isian lain tetap bisa.
+	gs, _ := st.ListGuests(context.Background(), inv.ID)
+	_ = st.MarkGuestOpened(context.Background(), gs[0].ID)
+	if w := c.do("PATCH", gp, `{"name":"Orang Lain"}`); w.Code != 409 {
+		t.Fatalf("ganti nama setelah dibuka harus 409: %d", w.Code)
+	}
+	if w := c.do("PATCH", gp, `{"name":"Budi Santoso","pax_quota":3,"phone":""}`); w.Code != 200 || (list()["phone"] != nil && list()["phone"] != "") {
+		t.Fatalf("isian lain setelah dibuka harus bisa: %d %s", w.Code, w.Body)
 	}
 }

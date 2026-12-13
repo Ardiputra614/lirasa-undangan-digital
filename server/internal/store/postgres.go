@@ -313,8 +313,13 @@ func (s *Postgres) MarkGuestOpened(ctx context.Context, id string) error {
 	return err
 }
 
-func (s *Postgres) RenameGuest(ctx context.Context, invID, guestID, name string) error {
-	return s.onUnopenedGuest(ctx, `UPDATE guests SET name=$3 WHERE invitation_id=$1 AND id::text=$2 AND opened_at IS NULL`, invID, guestID, name)
+func (s *Postgres) UpdateGuest(ctx context.Context, invID string, g *domain.Guest) error {
+	var phone any
+	if g.Phone != "" {
+		phone = []byte(g.Phone) // sudah terenkripsi di service
+	}
+	return s.onUnopenedGuest(ctx, `UPDATE guests SET name=$3, phone_enc=$4, "group"=$5, pax_quota=$6
+		WHERE invitation_id=$1 AND id::text=$2 AND (opened_at IS NULL OR name=$3)`, invID, g.ID, g.Name, phone, g.Group, g.PaxQuota)
 }
 
 func (s *Postgres) DeleteGuest(ctx context.Context, invID, guestID string) error {

@@ -181,6 +181,8 @@ type pageData struct {
 
 type shellVars struct {
 	Title, Description, Image, URL, Robots, Theme, CoverPreload, OrnPreload, Lang string
+	ImageType                                                                     string
+	ImageW, ImageH                                                                int
 	Fonts                                                                         template.URL
 	JS, CSS, ThemeJS                                                              string
 	Data                                                                          template.JS
@@ -262,11 +264,15 @@ func (a *App) invitationPage(w http.ResponseWriter, r *http.Request, slug string
 		Couple:      couple,
 		DateLine:    dateLine,
 		Lang:        "id",
-		Image:       a.Cfg.PublicURL + "/og/undangan.png",
 	}
+	// Pratinjau link (WhatsApp dan lainnya): foto cover; tanpa cover, gambar pratinjau tema yang dipilih.
+	v.Image, v.ImageType, v.ImageW, v.ImageH = a.Cfg.PublicURL+"/og/undangan.png", "image/png", 1200, 630
 	if c.Cover != nil && c.Cover.PublicID != "" {
 		v.Image = fmt.Sprintf("https://res.cloudinary.com/%s/image/upload/f_jpg,q_auto,w_1200,h_630,c_fill,g_auto/%s", a.Cfg.CloudName, c.Cover.PublicID)
+		v.ImageType = "image/jpeg"
 		v.CoverPreload = media.URL(a.Cfg.CloudName, c.Cover.PublicID, 960, c.Cover.FocalX, c.Cover.FocalY)
+	} else if img, typ, iw, ih := a.themePreview(inv.Theme); img != "" {
+		v.Image, v.ImageType, v.ImageW, v.ImageH = img, typ, iw, ih
 	}
 	if inv.Status == domain.StatusExpired || inv.Status == domain.StatusArchived {
 		v.Expired = true
@@ -329,8 +335,9 @@ var shellTpl = template.Must(template.New("shell").Parse(`<!doctype html>
 <meta property="og:title" content="{{.Title}}">
 <meta property="og:description" content="{{.Description}}">
 <meta property="og:image" content="{{.Image}}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="{{.ImageType}}">
+<meta property="og:image:width" content="{{.ImageW}}">
+<meta property="og:image:height" content="{{.ImageH}}">
 <meta property="og:url" content="{{.URL}}">
 <meta property="og:locale" content="id_ID">
 <meta name="twitter:card" content="summary_large_image">
@@ -485,4 +492,21 @@ func (a *App) devThemes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	serveFS(w, r, a.Files.Invite, "dev-themes.html")
+}
+
+// themePreview: gambar pratinjau link untuk tema. Utamakan og/tema/{slug}.jpg (1200x630, JPG agar
+// terbaca semua aplikasi chat), lalu pratinjau/{slug}.webp. Kosong bila tema tidak punya gambar.
+func (a *App) themePreview(slug string) (url, typ string, w, h int) {
+	if slug == "" || strings.ContainsAny(slug, "/\\.") {
+		return "", "", 0, 0
+	}
+	for _, c := range []struct {
+		name, typ string
+		w, h      int
+	}{{"og/tema/" + slug + ".jpg", "image/jpeg", 1200, 630}, {"pratinjau/" + slug + ".webp", "image/webp", 480, 1039}} {
+		if st, err := fs.Stat(a.Files.Web, c.name); err == nil && !st.IsDir() {
+			return a.Cfg.PublicURL + "/" + c.name, c.typ, c.w, c.h
+		}
+	}
+	return "", "", 0, 0
 }
