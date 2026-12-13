@@ -619,3 +619,29 @@ func TestIPaymuCreateRedirectBodyShapeAndWIBTimestamp(t *testing.T) {
 		t.Fatalf("bentuk body berubah:\n got %s\nwant %s", gotBody, want)
 	}
 }
+
+func TestIPaymuFindByReferenceUsesHistory(t *testing.T) {
+	var gotPath, gotSig string
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotSig = r.URL.Path, r.Header.Get("signature")
+		gotBody, _ = io.ReadAll(r.Body)
+		io.WriteString(w, `{"Status":200,"Message":"success","Data":{"Transaction":[{"TransactionId":111,"ReferenceId":"TDG-LAIN"},{"TransactionId":4719,"ReferenceId":"TDG-1"}],"Total_Page":1}}`)
+	}))
+	defer srv.Close()
+	c := NewIPaymu("VA1", "KEY1", true)
+	c.BaseURL = srv.URL
+	id, err := c.FindByReference(context.Background(), "TDG-1", time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotPath != "/api/v2/history" || gotSig != Sign("POST", "VA1", gotBody, "KEY1") {
+		t.Fatalf("permintaan riwayat salah: %s", gotPath)
+	}
+	if id != "4719" {
+		t.Fatalf("ID transaksi salah: %q", id)
+	}
+	if id, _ := c.FindByReference(context.Background(), "TDG-BELUM", time.Now()); id != "" {
+		t.Fatalf("referensi tanpa transaksi harus kosong, dapat %q", id)
+	}
+}
