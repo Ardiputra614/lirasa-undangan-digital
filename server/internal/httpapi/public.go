@@ -268,7 +268,7 @@ func (a *App) invitationPage(w http.ResponseWriter, r *http.Request, slug string
 	// Pratinjau link (WhatsApp dan lainnya): foto cover; tanpa cover, gambar pratinjau tema yang dipilih.
 	v.Image, v.ImageType, v.ImageW, v.ImageH = a.Cfg.PublicURL+"/og/undangan.png", "image/png", 1200, 630
 	if c.Cover != nil && c.Cover.PublicID != "" {
-		v.Image = fmt.Sprintf("https://res.cloudinary.com/%s/image/upload/f_jpg,q_auto,w_1200,h_630,c_fill,g_auto/%s", a.Cfg.CloudName, c.Cover.PublicID)
+		v.Image = fmt.Sprintf("https://res.cloudinary.com/%s/image/upload/c_fill,g_auto,h_630,w_1200/f_jpg/q_auto/%s", a.Cfg.CloudName, c.Cover.PublicID)
 		v.ImageType = "image/jpeg"
 		v.CoverPreload = media.URL(a.Cfg.CloudName, c.Cover.PublicID, 960, c.Cover.FocalX, c.Cover.FocalY)
 	} else if img, typ, iw, ih := a.themePreview(inv.Theme); img != "" {

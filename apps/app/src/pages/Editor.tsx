@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { loadTheme, type ThemeProps } from '@lirasa/themes';
-import { cloudinaryURL, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@lirasa/schema';
+import { cloudinaryURL, focalPosition, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@lirasa/schema';
 import { api, ApiError, draftKeys, useThemes, type Inv } from '../api';
 import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, Textarea, cx, go, inputCls, useAuth } from '../ui';
 
@@ -111,7 +111,7 @@ function PhotoSlot({ inv, label, photo, onChange, cloud, ratio = 'aspect-[4/5]' 
   return (
     <div>
       <div onClick={focal} className={cx('relative bg-line/60 border border-line rounded-md overflow-hidden flex items-end p-2', ratio, photo?.public_id && 'cursor-crosshair')}>
-        {src ? <img src={src} alt={label} className="absolute inset-0 w-full h-full object-cover" /> : <span className="font-mono text-[11px] text-muted">[{label}]</span>}
+        {src ? <img src={src} alt={label} className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: focalPosition(photo) }} /> : <span className="font-mono text-[11px] text-muted">[{label}]</span>}
         {photo?.focal_x != null && <span className="absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-raised shadow-[0_0_0_1px_#1D1B18]" style={{ left: `${photo.focal_x * 100}%`, top: `${(photo.focal_y ?? .5) * 100}%` }} />}
       </div>
       <div className="flex items-center justify-between mt-2 gap-2">

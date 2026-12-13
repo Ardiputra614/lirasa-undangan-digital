@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from 'react';
-import { cloudinaryURL, icsFor, type EventItem, type PageData, type Photo as PhotoT } from '@lirasa/schema';
+import { cloudinaryURL, focalPosition, icsFor, type EventItem, type PageData, type Photo as PhotoT } from '@lirasa/schema';
 import './shared.css';
 import './ornaments.css';
 
@@ -90,7 +90,7 @@ export function Photo({ p, cloud, className, label, eager, sizes = '100vw', styl
   const src = p ? cloudinaryURL(cloud, p, 960) : undefined;
   return (
     <div className={`tg-ph ${className ?? ''}`} style={style}>
-      {src ? <img src={src} alt={p?.alt || label} loading={eager ? 'eager' : 'lazy'} decoding="async" sizes={sizes}
+      {src ? <img src={src} alt={p?.alt || label} style={{ objectPosition: focalPosition(p) }} loading={eager ? 'eager' : 'lazy'} decoding="async" sizes={sizes}
         srcSet={p?.public_id ? [480, 960, 1600].map((w) => `${cloudinaryURL(cloud, p, w)} ${w}w`).join(', ') : undefined} /> : <span aria-hidden="true">[{label}]</span>}
       {!src && <span className="tg-sr">{label}</span>}
     </div>
