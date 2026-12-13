@@ -350,14 +350,14 @@ func (m *Memory) MarkGuestOpened(_ context.Context, guestID string) error {
 	return nil
 }
 
-func (m *Memory) RenameGuest(_ context.Context, invitationID, guestID, name string) error {
+func (m *Memory) UpdateGuest(_ context.Context, invitationID string, u *domain.Guest) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	g, ok := m.guests[guestID]
-	if !ok || g.InvitationID != invitationID || g.OpenedAt != nil {
+	g, ok := m.guests[u.ID]
+	if !ok || g.InvitationID != invitationID || (g.OpenedAt != nil && g.Name != u.Name) {
 		return ErrNotFound
 	}
-	g.Name = name
+	g.Name, g.Phone, g.Group, g.PaxQuota = u.Name, u.Phone, u.Group, u.PaxQuota
 	return nil
 }
 

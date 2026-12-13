@@ -217,6 +217,8 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   await ogImage(join(OUT, 'og/undangan.png'), '01 — UNDANGAN', 'Lirasa');
   if (existsSync(join(ROOT, 'apps/web/public/pratinjau'))) cpSync(join(ROOT, 'apps/web/public/pratinjau'), join(OUT, 'pratinjau'), { recursive: true });
+  // Gambar pratinjau link undangan per tema (JPG 1200x630), dipakai server bila undangan belum punya foto cover.
+  if (existsSync(join(ROOT, 'apps/web/public/og/tema'))) cpSync(join(ROOT, 'apps/web/public/og/tema'), join(OUT, 'og/tema'), { recursive: true });
   writeFileSync(join(OUT, 'web.css'), readFileSync(join(ROOT, 'apps/web/src/web.css'), 'utf8'));
   const themes = await loadThemes();
   const pages: string[] = [];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { api, type Inv } from '../api';
 import { Badge, Button, Card, Field, Input, Notice, Shell, Spinner, Textarea, cx } from '../ui';
 
@@ -17,6 +17,8 @@ export default function Guests({ id }: { id: string }) {
   const [csv, setCsv] = useState('');
   const [note, setNote] = useState<{ tone: 'ok' | 'error' | 'muted'; text: string } | null>(null);
   const [copied, setCopied] = useState('');
+  // Isian yang sedang diubah. phone kosong = nomor lama tetap; clearPhone = hapus nomor.
+  const [edit, setEdit] = useState<{ id: string; name: string; phone: string; clearPhone: boolean; group: string; pax_quota: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
@@ -42,9 +44,19 @@ export default function Guests({ id }: { id: string }) {
       setCsv(''); await load();
     } catch (x) { setNote({ tone: 'error', text: (x as Error).message }); }
   };
-  // Nama baru lewat prompt; tanpa nama = hapus. Server menolak bila link sudah dibuka.
-  const change = async (g: G, name?: string) => {
-    try { await api(name ? 'PATCH' : 'DELETE', `/invitations/${id}/guests/${g.id}`, name ? { name } : undefined); setNote(null); await load(); }
+  // Hapus tamu. Server menolak bila link sudah dibuka.
+  const remove = async (g: G) => {
+    try { await api('DELETE', `/invitations/${id}/guests/${g.id}`); setNote(null); await load(); }
+    catch (x) { setNote({ tone: 'error', text: (x as Error).message }); }
+  };
+  // Simpan semua isian tamu. Nama hanya bisa diganti selama link belum dibuka.
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!edit) return;
+    const body: Record<string, unknown> = { name: edit.name, group: edit.group, pax_quota: edit.pax_quota };
+    if (edit.clearPhone) body.phone = '';
+    else if (edit.phone.trim()) body.phone = edit.phone;
+    try { await api('PATCH', `/invitations/${id}/guests/${edit.id}`, body); setEdit(null); setNote({ tone: 'ok', text: 'Data tamu disimpan.' }); await load(); }
     catch (x) { setNote({ tone: 'error', text: (x as Error).message }); }
   };
   const saveTpl = async () => {
@@ -80,22 +92,37 @@ export default function Guests({ id }: { id: string }) {
               <thead><tr className="text-left text-xs uppercase tracking-[.06em] text-muted border-b border-line">
                 <th className="font-semibold px-4 py-3">Nama</th><th className="font-semibold px-2 py-3">Grup</th><th className="font-semibold px-2 py-3">Kuota</th><th className="font-semibold px-2 py-3">Status</th><th className="px-4 py-3 text-right font-semibold">Kirim</th></tr></thead>
               <tbody>
-                {shown.map((g) => (
-                  <tr key={g.id} className="border-b border-line last:border-b-0 align-top">
+                {shown.map((g) => (<Fragment key={g.id}>
+                  <tr className="border-b border-line last:border-b-0 align-top">
                     <td className="px-4 py-3"><b className="font-medium">{g.name}</b><span className="block font-mono text-[11px] text-muted mt-0.5">{g.phone ? '+' + g.phone : 'tanpa nomor'} · ?to={g.token}</span></td>
                     <td className="px-2 py-3 text-muted">{g.group || '—'}</td>
                     <td className="px-2 py-3 font-mono">{g.pax_quota}</td>
                     <td className="px-2 py-3">{g.rsvp ? <Badge tone={g.rsvp as 'hadir'}>{{ hadir: 'Hadir', tidak: 'Tidak hadir', ragu: 'Masih ragu' }[g.rsvp]}</Badge> : g.opened_at ? <Badge tone="ink">Dibuka</Badge> : <Badge tone="muted">Belum dibuka</Badge>}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {!g.opened_at && <>
-                        <button type="button" className="text-[13px] text-muted underline mr-3" onClick={() => { const n = prompt('Nama di undangan', g.name)?.trim(); if (n && n !== g.name) change(g, n); }}>Ubah</button>
-                        <button type="button" className="text-[13px] text-muted underline mr-3" onClick={() => { if (confirm(`Hapus ${g.name}? Link-nya tidak berlaku lagi.`)) change(g); }}>Hapus</button>
-                      </>}
+                      <button type="button" className="text-[13px] text-muted underline mr-3" onClick={() => setEdit(edit?.id === g.id ? null : { id: g.id, name: g.name, phone: '', clearPhone: false, group: g.group ?? '', pax_quota: g.pax_quota })}>{edit?.id === g.id ? 'Batal' : 'Ubah'}</button>
+                      {!g.opened_at && <button type="button" className="text-[13px] text-muted underline mr-3" onClick={() => { if (confirm(`Hapus ${g.name}? Link-nya tidak berlaku lagi.`)) remove(g); }}>Hapus</button>}
                       <button type="button" className="text-[13px] text-muted underline mr-3" onClick={() => { navigator.clipboard?.writeText(g.link); setCopied(g.id); setTimeout(() => setCopied(''), 1500); }}>{copied === g.id ? 'Tersalin' : 'Salin link'}</button>
                       <a href={sendUrl(g)} target="_blank" rel="noopener" className={cx('inline-flex h-8 px-3 items-center rounded-md text-[13px] font-medium bg-accent text-raised', !personal && 'pointer-events-none opacity-50')}>Kirim</a>
                     </td>
                   </tr>
-                ))}
+                  {edit?.id === g.id && (
+                    <tr className="border-b border-line bg-paper">
+                      <td colSpan={5} className="px-4 py-4">
+                        <form onSubmit={save} className="grid gap-3 sm:grid-cols-[2fr_1.4fr_1.2fr_80px_auto] items-end">
+                          <Field label="Nama di undangan"><Input required disabled={!!g.opened_at} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>
+                          <Field label="Nomor WA"><Input inputMode="tel" disabled={edit.clearPhone} placeholder={g.phone ? `+${g.phone} (tetap)` : 'tanpa nomor'} value={edit.phone} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></Field>
+                          <Field label="Grup"><Input value={edit.group} onChange={(e) => setEdit({ ...edit, group: e.target.value })} /></Field>
+                          <Field label="Kuota"><Input type="number" min={1} max={20} value={edit.pax_quota} onChange={(e) => setEdit({ ...edit, pax_quota: Number(e.target.value) })} /></Field>
+                          <Button size="sm" variant="primary">Simpan</Button>
+                        </form>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-muted">
+                          {g.phone && <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={edit.clearPhone} onChange={(e) => setEdit({ ...edit, clearPhone: e.target.checked, phone: '' })} /> Hapus nomor WA</label>}
+                          {g.opened_at && <span>Link sudah dibuka tamu, jadi nama tidak bisa diganti. Nomor, grup, dan kuota tetap bisa diubah.</span>}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>))}
                 {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-10 text-center text-muted">Belum ada tamu. Tambahkan satu per satu atau impor CSV.</td></tr>}
               </tbody>
             </table>

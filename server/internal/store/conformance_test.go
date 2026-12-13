@@ -98,12 +98,18 @@ func conformance(t *testing.T, s Store, mem bool) {
 	if l, err := s.ListGuests(ctx, inv.ID); err != nil || len(l) != 1 || l[0].Phone != "ZW5jcnlwdGVk" {
 		t.Fatalf("list tamu: %+v %v", l, err)
 	}
-	if s.RenameGuest(ctx, inv.ID, gs.ID, "X") == nil || s.DeleteGuest(ctx, inv.ID, gs.ID) == nil {
-		t.Fatal("tamu yang sudah membuka tidak boleh diubah/dihapus")
+	if s.UpdateGuest(ctx, inv.ID, &domain.Guest{ID: gs.ID, Name: "X", PaxQuota: 2}) == nil || s.DeleteGuest(ctx, inv.ID, gs.ID) == nil {
+		t.Fatal("tamu yang sudah membuka tidak boleh diganti nama/dihapus")
 	}
+	// Setelah dibuka, nomor, grup, dan kuota tetap boleh diubah selama nama sama.
+	must(s.UpdateGuest(ctx, inv.ID, &domain.Guest{ID: gs.ID, Name: "Pak Budi", Phone: "YmFydQ", Group: "Kantor", PaxQuota: 4}), "ubah isian tamu")
+	if l, _ := s.ListGuests(ctx, inv.ID); l[0].Phone != "YmFydQ" || l[0].Group != "Kantor" || l[0].PaxQuota != 4 {
+		t.Fatalf("isian tamu tidak tersimpan: %+v", l[0])
+	}
+	must(s.UpdateGuest(ctx, inv.ID, &domain.Guest{ID: gs.ID, Name: "Pak Budi", Phone: "ZW5jcnlwdGVk", Group: "Keluarga", PaxQuota: 2}), "kembalikan isian tamu")
 	baru := &domain.Guest{InvitationID: inv.ID, Name: "Salah", PaxQuota: 1, Token: "new" + suffix}
 	must(s.CreateGuest(ctx, baru), "tamu baru")
-	must(s.RenameGuest(ctx, inv.ID, baru.ID, "Benar"), "ubah nama")
+	must(s.UpdateGuest(ctx, inv.ID, &domain.Guest{ID: baru.ID, Name: "Benar", PaxQuota: 1}), "ubah nama")
 	must(s.DeleteGuest(ctx, inv.ID, baru.ID), "hapus tamu")
 	_, err = s.UpsertRSVP(ctx, &domain.RSVP{InvitationID: inv.ID, GuestID: gs.ID, Name: gs.Name, Status: domain.RSVPHadir, Pax: 2, Message: "Selamat"})
 	must(err, "rsvp")
