@@ -36,7 +36,7 @@ func (f *Fake) CreateRedirect(_ context.Context, r RedirectRequest) (*RedirectRe
 	f.seq++
 	id := fmt.Sprintf("%d", 470000+f.seq)
 	sid := "SID-" + id
-	f.trx[id] = &Transaction{TransactionID: id, ReferenceID: r.ReferenceID, Status: 0, StatusDesc: "Pending", Amount: r.Amount}
+	f.trx[id] = &Transaction{TransactionID: id, SessionID: id, ReferenceID: r.ReferenceID, Status: 0, StatusDesc: "Pending", Amount: r.Amount}
 	f.bySID[sid] = id
 	// Fake memakai trx id sebagai gateway_ref agar polling bisa langsung cek.
 	return &RedirectResult{SessionID: id, URL: f.BaseURL + "/dev/ipaymu/" + id}, nil

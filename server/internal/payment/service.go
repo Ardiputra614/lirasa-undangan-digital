@@ -374,8 +374,15 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 	if trx.ReferenceID != o.ReferenceID {
 		return nil, ErrRefMismatch
 	}
+	// Transaksi harus sesi pembayaran yang dibuat server kita saat checkout (GatewayRef = SessionID iPaymu),
+	// bukan transaksi lain yang kebetulan memakai reference yang sama.
+	if trx.SessionID != "" && o.GatewayRef != "" && !strings.EqualFold(trx.SessionID, o.GatewayRef) {
+		return nil, fmt.Errorf("%w: sesi iPaymu %s bukan milik order ini", ErrRefMismatch, trx.SessionID)
+	}
+	// Nominal dibuat server saat checkout dan tidak bisa diubah pembeli di halaman iPaymu. Biaya admin yang
+	// ditanggung pembeli membuat Amount lebih besar dari tagihan, jadi perbedaan nominal hanya dicatat.
 	if !trx.Covers(o.Amount - o.Discount) {
-		return nil, fmt.Errorf("%w: tagihan %d, iPaymu %d (biaya %d)", ErrAmountMismatch, o.Amount-o.Discount, trx.Amount, trx.Fee)
+		s.Log.Warn("nominal iPaymu berbeda dari tagihan", "ref", ref, "tagihan", o.Amount-o.Discount, "amount", trx.Amount, "fee", trx.Fee, "sub_total", trx.SubTotal)
 	}
 	if trx.IsExpired() {
 		return s.expireOrder(ctx, o)

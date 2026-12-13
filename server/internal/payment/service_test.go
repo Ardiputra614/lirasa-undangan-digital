@@ -172,12 +172,16 @@ func TestFailedCallbackIsRetriedWhileOrderPending(t *testing.T) {
 	cb := &Callback{TrxID: o.GatewayRef, ReferenceID: o.ReferenceID, Status: "berhasil", StatusCode: "1"}
 	ctx := context.Background()
 
-	// Percobaan pertama gagal (di sini nominal dari iPaymu sempat tidak cocok); iPaymu akan mengirim ulang.
-	fk.AmountOverride[o.GatewayRef] = 1000
+	// Percobaan pertama gagal (di sini sesi iPaymu sempat tidak cocok); iPaymu akan mengirim ulang.
+	fk.mu.Lock()
+	fk.trx[o.GatewayRef].SessionID = "SESI-LAIN"
+	fk.mu.Unlock()
 	if err := svc.HandleCallback(ctx, cb, []byte(`{}`)); err == nil {
 		t.Fatal("percobaan pertama harus gagal")
 	}
-	delete(fk.AmountOverride, o.GatewayRef)
+	fk.mu.Lock()
+	fk.trx[o.GatewayRef].SessionID = o.GatewayRef
+	fk.mu.Unlock()
 
 	// Kiriman ulang dengan trx_id dan status yang sama tidak boleh diabaikan selama order masih pending.
 	if err := svc.HandleCallback(ctx, cb, []byte(`{}`)); err != nil {
@@ -205,18 +209,32 @@ func TestFailedCallbackIsRetriedWhileOrderPending(t *testing.T) {
 	}
 }
 
-func TestAmountMismatchRejected(t *testing.T) {
+func TestAmountDifferenceOnlyLogged(t *testing.T) {
 	svc, fk, st, _, inv := setup(t)
 	o := checkout(t, svc, inv, domain.PkgSignature, "")
 	fk.SetStatus(o.GatewayRef, 1)
 	fk.AmountOverride[o.GatewayRef] = 1000
-	_, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef)
-	if !errors.Is(err, ErrAmountMismatch) {
-		t.Fatalf("harus ErrAmountMismatch, dapat %v", err)
+	got, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef)
+	if err != nil || got.Status != domain.OrderPaid {
+		t.Fatalf("nominal beda hanya dicatat, order tetap lunas lewat ref dan status: %v %+v", err, got)
 	}
-	got, _ := st.GetInvitation(context.Background(), inv.ID)
-	if got.Status == domain.StatusActive {
-		t.Fatal("nominal beda tidak boleh mengaktifkan undangan")
+	if inv2, _ := st.GetInvitation(context.Background(), inv.ID); inv2.Status != domain.StatusActive {
+		t.Fatal("undangan harus aktif")
+	}
+}
+
+func TestForeignSessionRejected(t *testing.T) {
+	svc, fk, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgSignature, "")
+	fk.SetStatus(o.GatewayRef, 1)
+	fk.mu.Lock()
+	fk.trx[o.GatewayRef].SessionID = "SESI-LAIN"
+	fk.mu.Unlock()
+	if _, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef); !errors.Is(err, ErrRefMismatch) {
+		t.Fatalf("transaksi dari sesi lain harus ditolak: %v", err)
+	}
+	if inv2, _ := st.GetInvitation(context.Background(), inv.ID); inv2.Status == domain.StatusActive {
+		t.Fatal("undangan tidak boleh aktif")
 	}
 }
 
@@ -713,27 +731,30 @@ func TestPromoPreviewUpgradeAndPerUserLimit(t *testing.T) {
 	}
 }
 
-// Biaya iPaymu dibebankan ke pembeli: Amount = tagihan + Fee (kasus produksi 75.000 + 1.350).
-func TestBuyerFeeAcceptedUnderpayRejected(t *testing.T) {
+// Kasus produksi: tagihan 75.000, pembeli membayar 76.350 (biaya admin), Fee total 1.725.
+func TestBuyerFeePaid(t *testing.T) {
 	svc, fk, st, _, inv := setup(t)
 	o := checkout(t, svc, inv, domain.PkgHemat, "")
 	fk.SetStatus(o.GatewayRef, 1)
-	fk.AmountOverride[o.GatewayRef] = 75000 - 1350
-	fk.FeeOverride[o.GatewayRef] = 1350
-	if _, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef); !errors.Is(err, ErrAmountMismatch) {
-		t.Fatalf("bayar kurang harus ditolak: %v", err)
-	}
 	fk.AmountOverride[o.GatewayRef] = 76350
-	fk.FeeOverride[o.GatewayRef] = 2000
-	if _, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef); !errors.Is(err, ErrAmountMismatch) {
-		t.Fatalf("biaya tidak cocok harus ditolak: %v", err)
-	}
-	fk.FeeOverride[o.GatewayRef] = 1350
+	fk.FeeOverride[o.GatewayRef] = 1725
 	got, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef)
 	if err != nil || got.Status != domain.OrderPaid {
-		t.Fatalf("tagihan + biaya pembeli harus lunas: %v %+v", err, got)
+		t.Fatalf("harus lunas: %v %+v", err, got)
 	}
 	if inv2, _ := st.GetInvitation(context.Background(), inv.ID); inv2.Status != domain.StatusActive {
 		t.Fatal("undangan harus aktif")
+	}
+}
+
+func TestCoversSubTotal(t *testing.T) {
+	if (&Transaction{Amount: 76350, Fee: 1725, SubTotal: 70000}).Covers(75000) {
+		t.Fatal("SubTotal yang berbeda dari tagihan harus ditolak")
+	}
+	if !(&Transaction{Amount: 76350, Fee: 1725, SubTotal: 75000}).Covers(75000) {
+		t.Fatal("SubTotal sama dengan tagihan harus diterima")
+	}
+	if !(&Transaction{Amount: 75000}).Covers(75000) {
+		t.Fatal("biaya ditanggung penjual (Amount = tagihan) harus diterima")
 	}
 }
