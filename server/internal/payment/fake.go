@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 )
 
 // Fake meniru iPaymu untuk dev lokal (IPAYMU_MODE=fake) dan test.
@@ -51,6 +52,17 @@ func (f *Fake) CheckTransaction(_ context.Context, id string) (*Transaction, err
 		c.Amount = a
 	}
 	return &c, nil
+}
+
+func (f *Fake) FindByReference(_ context.Context, ref string, _ time.Time) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, t := range f.trx {
+		if t.ReferenceID == ref {
+			return id, nil
+		}
+	}
+	return "", nil
 }
 
 func (f *Fake) Get(id string) (*Transaction, bool) {

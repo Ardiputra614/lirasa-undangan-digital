@@ -876,32 +876,12 @@ func (a *App) checkPromo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"code": strings.ToUpper(p.Code), "discount": d, "total": price - d})
 }
 
+// ipaymuWebhook: isi callback tidak dipercaya. Yang dipakai hanya trx_id dan reference_id, lalu HandleCallback
+// selalu menanyakan status ke iPaymu (cek transaksi) dan mencocokkan reference serta nominal sebelum menandai lunas.
+// Karena itu signature callback tidak diperiksa di sini: cara hitung lama (sama dengan signature request) salah
+// menurut dokumentasi iPaymu sehingga semua callback asli ditolak 401.
 func (a *App) ipaymuWebhook(w http.ResponseWriter, r *http.Request) {
-	// Read body for signature verification
-	raw, err := io.ReadAll(r.Body)
-	if err != nil {
-		writeErr(w, 400, "gagal membaca body")
-		return
-	}
-	r.Body = io.NopCloser(bytes.NewReader(raw))
-	
-	// Verify signature: iPaymu sends X-Signature header
-	signature := r.Header.Get("X-Signature")
-	if signature == "" {
-		a.Log.Warn("webhook iPaymu tanpa signature")
-		writeErr(w, 401, "signature tidak ada")
-		return
-	}
-	
-	// Recompute: POST:VA:hash(body):APIKey
-	expectedSig := payment.Sign("POST", "", raw, a.Cfg.IPaymuAPIKey) // VA="" for webhook (not needed in this direction)
-	if !bytes.Equal([]byte(signature), []byte(expectedSig)) {
-		a.Log.Warn("webhook iPaymu signature mismatch", "got", signature[:16]+"...", "expected", expectedSig[:16]+"...")
-		writeErr(w, 401, "signature tidak valid")
-		return
-	}
-	
-	cb, _, err := payment.ParseCallback(r)
+	cb, raw, err := payment.ParseCallback(r)
 	if err != nil {
 		a.Log.Warn("callback iPaymu tidak lengkap", "raw", string(raw))
 		writeErr(w, 400, "callback tidak lengkap")
