@@ -19,10 +19,12 @@ type Fake struct {
 	seq        int
 	// AmountOverride dipakai test untuk mensimulasikan nominal yang tidak cocok.
 	AmountOverride map[string]int
+	// FeeOverride: biaya iPaymu per transaksi, untuk mensimulasikan biaya yang dibebankan ke pembeli.
+	FeeOverride map[string]int
 }
 
 func NewFake(baseURL string) *Fake {
-	return &Fake{BaseURL: baseURL, trx: map[string]*Transaction{}, bySID: map[string]string{}, AmountOverride: map[string]int{}}
+	return &Fake{BaseURL: baseURL, trx: map[string]*Transaction{}, bySID: map[string]string{}, AmountOverride: map[string]int{}, FeeOverride: map[string]int{}}
 }
 
 func (f *Fake) CreateRedirect(_ context.Context, r RedirectRequest) (*RedirectResult, error) {
@@ -50,6 +52,9 @@ func (f *Fake) CheckTransaction(_ context.Context, id string) (*Transaction, err
 	c := *t
 	if a, ok := f.AmountOverride[id]; ok {
 		c.Amount = a
+	}
+	if fee, ok := f.FeeOverride[id]; ok {
+		c.Fee = fee
 	}
 	return &c, nil
 }

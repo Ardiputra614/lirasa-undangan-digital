@@ -712,3 +712,28 @@ func TestPromoPreviewUpgradeAndPerUserLimit(t *testing.T) {
 		t.Fatalf("batas per akun harus menolak: %v", err)
 	}
 }
+
+// Biaya iPaymu dibebankan ke pembeli: Amount = tagihan + Fee (kasus produksi 75.000 + 1.350).
+func TestBuyerFeeAcceptedUnderpayRejected(t *testing.T) {
+	svc, fk, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgHemat, "")
+	fk.SetStatus(o.GatewayRef, 1)
+	fk.AmountOverride[o.GatewayRef] = 75000 - 1350
+	fk.FeeOverride[o.GatewayRef] = 1350
+	if _, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef); !errors.Is(err, ErrAmountMismatch) {
+		t.Fatalf("bayar kurang harus ditolak: %v", err)
+	}
+	fk.AmountOverride[o.GatewayRef] = 76350
+	fk.FeeOverride[o.GatewayRef] = 2000
+	if _, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef); !errors.Is(err, ErrAmountMismatch) {
+		t.Fatalf("biaya tidak cocok harus ditolak: %v", err)
+	}
+	fk.FeeOverride[o.GatewayRef] = 1350
+	got, err := svc.Verify(context.Background(), o.ReferenceID, o.GatewayRef)
+	if err != nil || got.Status != domain.OrderPaid {
+		t.Fatalf("tagihan + biaya pembeli harus lunas: %v %+v", err, got)
+	}
+	if inv2, _ := st.GetInvitation(context.Background(), inv.ID); inv2.Status != domain.StatusActive {
+		t.Fatal("undangan harus aktif")
+	}
+}
