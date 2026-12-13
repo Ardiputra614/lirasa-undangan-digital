@@ -165,6 +165,46 @@ func TestVerifiedCallbackActivatesOnceIdempotent(t *testing.T) {
 	}
 }
 
+func TestFailedCallbackIsRetriedWhileOrderPending(t *testing.T) {
+	svc, fk, st, _, inv := setup(t)
+	o := checkout(t, svc, inv, domain.PkgSignature, "")
+	fk.SetStatus(o.GatewayRef, 1)
+	cb := &Callback{TrxID: o.GatewayRef, ReferenceID: o.ReferenceID, Status: "berhasil", StatusCode: "1"}
+	ctx := context.Background()
+
+	// Percobaan pertama gagal (di sini nominal dari iPaymu sempat tidak cocok); iPaymu akan mengirim ulang.
+	fk.AmountOverride[o.GatewayRef] = 1000
+	if err := svc.HandleCallback(ctx, cb, []byte(`{}`)); err == nil {
+		t.Fatal("percobaan pertama harus gagal")
+	}
+	delete(fk.AmountOverride, o.GatewayRef)
+
+	// Kiriman ulang dengan trx_id dan status yang sama tidak boleh diabaikan selama order masih pending.
+	if err := svc.HandleCallback(ctx, cb, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	ord, _ := st.GetOrderByRef(ctx, o.ReferenceID)
+	if ord.Status != domain.OrderPaid {
+		t.Fatalf("callback ulang harus menandai lunas, status %s", ord.Status)
+	}
+	evs, _ := st.ListPaymentEvents(ctx, o.ReferenceID)
+	if len(evs) != 1 || !evs[0].Verified || evs[0].Note != "ok" {
+		t.Fatalf("payment_event harus satu dan terverifikasi: %+v", evs)
+	}
+
+	// Setelah lunas, kiriman berikutnya baru benar-benar duplikat dan catatannya tetap "ok".
+	if err := svc.HandleCallback(ctx, cb, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	evs, _ = st.ListPaymentEvents(ctx, o.ReferenceID)
+	if !evs[0].Verified || evs[0].Note != "ok" {
+		t.Fatalf("catatan event tertimpa: %+v", evs)
+	}
+	if n := svc.Notify.(*recNotify).invoices; n != 1 {
+		t.Fatalf("invoice terkirim %d kali, harus 1", n)
+	}
+}
+
 func TestAmountMismatchRejected(t *testing.T) {
 	svc, fk, st, _, inv := setup(t)
 	o := checkout(t, svc, inv, domain.PkgSignature, "")
