@@ -111,6 +111,8 @@ type Content struct {
 	City          string    `json:"city"`
 	Intro         string    `json:"intro"`
 	Quote         *Quote    `json:"quote,omitempty"`
+	Salam         *string   `json:"salam,omitempty"`         // nil = salam bawaan template, "" = tanpa salam
+	SalamPenutup  *string   `json:"salam_penutup,omitempty"`
 	Events        []Event   `json:"events"`
 	Cover         *Photo    `json:"cover,omitempty"`
 	Gallery       []Photo   `json:"gallery"`

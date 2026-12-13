@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { loadTheme, type ThemeProps } from '@lirasa/themes';
-import { cloudinaryURL, focalPosition, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@lirasa/schema';
+import { SALAM_PRESETS, cloudinaryURL, focalPosition, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@lirasa/schema';
 import { api, ApiError, draftKeys, useThemes, type Inv } from '../api';
 import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, Textarea, cx, go, inputCls, useAuth } from '../ui';
 
@@ -222,6 +222,19 @@ export default function Editor({ id }: { id: string }) {
               ))}
               <div className="grid sm:grid-cols-2 gap-4">
                 <Field label="Kota"><Input value={c.city} onChange={(e) => set((d) => { d.city = e.target.value; })} /></Field>
+              </div>
+              <div>
+                <p className="text-[13px] font-medium mb-2">Salam</p>
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {SALAM_PRESETS.map(([nama, buka, tutup]) => (
+                    <button key={nama} type="button" className={cx('h-8 px-3 rounded-full border text-[13px]', c.salam === buka && c.salam_penutup === tutup ? 'border-accent text-accent' : 'border-line text-muted')}
+                      onClick={() => set((d) => { d.salam = buka; d.salam_penutup = tutup; })}>{nama}</button>
+                  ))}
+                </div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Field label="Salam pembuka"><Input placeholder={c.salam === undefined ? 'Bawaan template' : 'Tanpa salam'} value={c.salam ?? ''} onChange={(e) => set((d) => { d.salam = e.target.value; })} /></Field>
+                  <Field label="Salam penutup"><Input placeholder={c.salam_penutup === undefined ? 'Bawaan template' : 'Tanpa salam'} value={c.salam_penutup ?? ''} onChange={(e) => set((d) => { d.salam_penutup = e.target.value; })} /></Field>
+                </div>
               </div>
               <Field label="Kalimat pembuka"><Textarea value={c.intro} onChange={(e) => set((d) => { d.intro = e.target.value; })} /></Field>
               <div className="grid sm:grid-cols-[1fr_200px] gap-4">

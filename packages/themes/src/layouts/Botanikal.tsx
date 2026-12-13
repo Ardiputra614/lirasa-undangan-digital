@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { tanggal } from '@lirasa/schema';
-import { MusicButton, PreviewBar, guestName, reducedMotion, useMusic, useOpen, useReveal, type ThemeProps } from '../shared';
-import { KlasikBody, ORN, cx, useAssets, type Deco } from '../klasik';
+import { MusicButton, Photo, PreviewBar, guestName, reducedMotion, useMusic, useOpen, useReveal, type ThemeProps } from '../shared';
+import { KlasikBody, ORN, cx, hasPhoto, useAssets, type Deco } from '../klasik';
 import { Cinta } from '../klasikOrn';
 import s from './Botanikal.module.css';
 
@@ -22,7 +22,16 @@ export default function Botanikal({ data, scrollRoot, editor }: ThemeProps) {
   useReveal(root, scrollRoot, [opened]);
   const go = () => { if (opening) return; setOpening(true); setTimeout(open, reducedMotion() || editor ? 0 : 1100); };
 
+  // Foto sampul: bingkai lengkung dengan bunga di sudut, tepat sebelum salam.
+  const hero = (editor || hasPhoto(c.cover)) ? (
+    <div className={cx(s.coverPhoto, 'tg-reveal')}>
+      <Photo p={c.cover} cloud={data.cloud} label="Foto sampul" sizes="(min-width: 600px) 520px, 90vw" className={s.coverPhotoPh} eager />
+      <Bunga k="cp1" /><Bunga k="cp2" />
+    </div>
+  ) : null;
+
   const deco: Deco = {
+    hero,
     title: ({ eyebrow, title, id }) => <div className={cx(s.title, 'tg-reveal')}>{eyebrow && <p className={s.eyebrow}>{eyebrow}</p>}<h2 id={id}>{title}</h2></div>,
     panel: <><Bunga k="po1" /><Bunga k="po2" /></>,
     salamTop: null,

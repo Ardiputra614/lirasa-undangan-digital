@@ -13,6 +13,9 @@ export type InvitationContent = {
   city: string;
   intro: string;
   quote?: { Text: string; Source: string };
+  /** Salam pembuka dan penutup. Tidak diisi = salam bawaan template; string kosong = tanpa salam. */
+  salam?: string;
+  salam_penutup?: string;
   events: EventItem[];
   cover?: Photo;
   gallery: Photo[];
@@ -148,3 +151,13 @@ export const SAMPLE: InvitationContent = {
     { name: 'Tante Rini', message: 'Barakallahu lakuma wa baraka alaikuma. Sampai jumpa di Bandung.', at: new Date(Date.now() - 30 * 3600e3).toISOString() },
   ],
 };
+
+/** Pilihan salam di editor: [nama, pembuka, penutup]. */
+export const SALAM_PRESETS: [string, string, string][] = [
+  ['Islam', "Assalamu'alaikum Warahmatullahi Wabarakatuh", "Wassalamu'alaikum Warahmatullahi Wabarakatuh"],
+  ['Kristen/Katolik', 'Salam sejahtera dalam kasih Tuhan', 'Tuhan memberkati'],
+  ['Hindu', 'Om Swastiastu', 'Om Shanti Shanti Shanti Om'],
+  ['Buddha', 'Namo Buddhaya', 'Sadhu Sadhu Sadhu'],
+  ['Umum', 'Salam bahagia', 'Terima kasih'],
+  ['Tanpa salam', '', ''],
+];

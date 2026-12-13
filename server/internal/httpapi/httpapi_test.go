@@ -568,3 +568,20 @@ func TestUpdateGuestAllFields(t *testing.T) {
 		t.Fatalf("isian lain setelah dibuka harus bisa: %d %s", w.Code, w.Body)
 	}
 }
+
+func TestSalamSampaiKeHalaman(t *testing.T) {
+	a, st, _ := newApp(t)
+	ctx := context.Background()
+	inv, _ := a.Inv.CreateFromTheme(ctx, "kawung-emas", "")
+	_, _ = st.UpdateInvitation(ctx, inv.ID, func(i *domain.Invitation) error {
+		var m map[string]any
+		_ = json.Unmarshal(i.Content, &m)
+		m["salam"], m["salam_penutup"] = "Om Swastiastu", ""
+		i.Content, _ = json.Marshal(m)
+		return nil
+	})
+	b := (&client{h: a.Handler()}).do("GET", "/"+inv.Slug, "").Body.String()
+	if !strings.Contains(b, `"salam":"Om Swastiastu"`) || !strings.Contains(b, `"salam_penutup":""`) {
+		t.Fatal("salam pembuka dan penutup (termasuk kosong) harus sampai ke halaman undangan")
+	}
+}

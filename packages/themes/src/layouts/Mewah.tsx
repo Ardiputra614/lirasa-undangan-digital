@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { partsIn } from '@lirasa/schema';
 import { MusicButton, Photo, PreviewBar, guestName, reducedMotion, useMusic, useOpen, useReveal, type ThemeProps } from '../shared';
-import { KlasikBody, ORN, cx, useAssets, type Deco } from '../klasik';
+import { KlasikBody, ORN, cx, hasPhoto, useAssets, type Deco } from '../klasik';
 import { Cinta } from '../klasikOrn';
 import s from './Mewah.module.css';
 
@@ -41,7 +41,7 @@ export default function Mewah({ data, scrollRoot, editor }: ThemeProps) {
           <button type="button" className={cx(s.btn, s.block)} onClick={toEvents}>Lihat Acara ↓</button>
         </div>
       </section>
-      <div className={s.wrap}><div className={cx(s.photoMain, 'tg-reveal')}><Photo p={c.cover} cloud={data.cloud} label="Foto prewedding" sizes="100vw" className={s.photoMainPh} /></div></div>
+      {(editor || hasPhoto(c.cover)) && <div className={s.wrap}><div className={cx(s.photoMain, 'tg-reveal')}><Photo p={c.cover} cloud={data.cloud} label="Foto prewedding" sizes="100vw" className={s.photoMainPh} /></div></div>}
     </>
   );
 
