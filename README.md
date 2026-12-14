@@ -83,6 +83,7 @@ Pakai Docker: `docker build -t tandang . && docker run --env-file .env -p 8080:8
 | `REDIS_URL` | kosong | opsional, perlu bila server lebih dari satu |
 | `CLOUDINARY_*` | kosong | wajib untuk upload foto pasangan |
 | `IPAYMU_MODE` | `fake` | `production` + `IPAYMU_VA`, `IPAYMU_API_KEY` |
+| `ARVE_AGENT_REPORT_URL`, `ARVE_AGENT_REPORT_TOKEN` | kosong = mati | opsional, ringkasan harian ke ARVE Agent (lihat bawah) |
 
 Di mode `production`, server **menolak start** bila rahasia masih bawaan, `PUBLIC_URL` bukan https, atau SMTP kosong.
 
@@ -126,6 +127,18 @@ jadi aman dijalankan berulang kali dan dari beberapa server sekaligus.
 - **Pembayaran terlambat** (tagihan sudah kedaluwarsa, dibatalkan, atau ordernya sudah dihapus tetapi pelanggan tetap membayar di iPaymu): callback dicek ulang ke iPaymu; bila lunas, kasus masuk antrean refund. Undangan tidak diaktifkan.
 - **Pembayaran untuk undangan yang tidak bisa diaktifkan** (mis. sudah diarsipkan): order tetap tercatat lunas, undangan tidak berubah, dan kasus muncul di `GET /api/v1/admin/refund-queue` untuk refund manual.
 - **Bayar manual** (superadmin, `POST /api/v1/admin/orders/{ref}/pay`): lewat jalur yang sama dengan iPaymu, undangan ikut aktif. Hanya untuk order pending.
+
+### Laporan harian ke ARVE Agent
+Bila `ARVE_AGENT_REPORT_URL` (mis. `https://agent.domainmu/api/v1/reports/ingest`) dan `ARVE_AGENT_REPORT_TOKEN`
+(token `arvr_...` dari `arve laporan add lirasa "Lirasa"`) diisi, server mengirim ringkasan hari kemarin dan
+lusa (WIB) sekali sehari, dengan Bearer token dan tanda tangan HMAC. Tugasnya berjalan tiap 30 menit lewat lock
+yang sama dengan tugas latar lain dan mencoba lagi bila gagal; penerima menimpa laporan bertanggal sama.
+
+Isinya (`kind` = `daily_summary`, skema `lirasa.daily.v1`) hanya angka: order dibuat per status, order lunas dan
+pendapatannya per paket dan jenis (new/upgrade/extend), diskon, refund, undangan dibuat dan terbit per tema,
+jumlah undangan per status, dan pengguna baru. Tidak ada nama, email, nomor HP, slug undangan, data tamu, RSVP,
+atau ucapan. Alamat harus https (http hanya untuk localhost). Kode: `server/internal/agentreport`. Panduan
+penerima ada di repo arve-agent: `docs/REPORT_INGEST.md`.
 
 ## 5. Keamanan
 

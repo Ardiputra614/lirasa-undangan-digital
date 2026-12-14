@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"undangan-lirasa/server/internal/agentreport"
 	"undangan-lirasa/server/internal/auth"
 	"undangan-lirasa/server/internal/config"
 	"undangan-lirasa/server/internal/httpapi"
@@ -126,7 +127,16 @@ func Run() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	(&jobs.Runner{Pay: paySvc, Log: log, Lock: locker}).Start(ctx)
+	runner := &jobs.Runner{Pay: paySvc, Log: log, Lock: locker}
+	if rc := agentreport.FromEnv(); rc.Enabled() {
+		if err := rc.Valid(); err != nil {
+			log.Error("laporan ARVE Agent tidak aktif", "err", err)
+		} else {
+			runner.Report = (&agentreport.Sender{Store: st, Config: rc, Now: time.Now}).Run
+			log.Info("laporan harian ke ARVE Agent aktif")
+		}
+	}
+	runner.Start(ctx)
 	if os.Getenv("PINDAH_NAMA_FOTO") == "1" && cfg.CloudSecret != "" {
 		go func() {
 			if locker.TryLock("pindah-nama-foto", 10*time.Minute) {
