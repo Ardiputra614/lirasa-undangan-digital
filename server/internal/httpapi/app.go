@@ -39,10 +39,10 @@ type App struct {
 	FakeMidtrans *payment.FakeMidtrans
 	// FakeTripay hanya ada saat TRIPAY_MODE=fake (dev).
 	FakeTripay *payment.FakeTripay
-	Cloud        *media.Cloudinary
-	Purger       payment.Purger
-	Now          func() time.Time
-	Started      time.Time
+	Cloud      *media.Cloudinary
+	Purger     payment.Purger
+	Now        func() time.Time
+	Started    time.Time
 	// Files: frontend hasil build (embed di binary, atau folder disk saat dev). Lihat ResolveFiles.
 	Files Files
 }

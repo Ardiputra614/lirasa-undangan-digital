@@ -89,7 +89,7 @@ export function Checkout({ id }: { id: string }) {
   );
 }
 
-// Halaman sukses: terbarui otomatis; server mengecek ulang ke gateway pembayaran (iPaymu atau Midtrans) setiap dipanggil.
+// Halaman sukses: terbarui otomatis; server mengecek ulang ke gateway pembayaran (iPaymu, Midtrans, atau Tripay) setiap dipanggil.
 export function PayStatus({ ref }: { ref: string }) {
   const [d, setD] = useState<any>(null);
   const [retrying, setRetrying] = useState(false);
