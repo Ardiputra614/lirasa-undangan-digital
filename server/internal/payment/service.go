@@ -285,7 +285,9 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 	}
 	var res *RedirectResult
 	if o.Gateway == GatewayMidtrans {
-		// URL notifikasi Midtrans diatur di dashboard Midtrans (Settings > Payment > Notification URL).
+		// URL notifikasi dikirim per transaksi (header X-Override-Notification), jadi tetap benar walau
+		// akun Midtrans dipakai bersama web lain.
+		req.NotifyURL = s.APIURL + "/api/v1/webhooks/midtrans"
 		res, err = s.Midtrans.CreateSnap(ctx, req)
 	} else {
 		res, err = s.Gateway.CreateRedirect(ctx, req)

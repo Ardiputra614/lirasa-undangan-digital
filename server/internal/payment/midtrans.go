@@ -105,7 +105,7 @@ func NewMidtrans(serverKey string, production bool) *MidtransClient {
 	return c
 }
 
-func (c *MidtransClient) do(ctx context.Context, method, url string, payload any) (int, []byte, error) {
+func (c *MidtransClient) do(ctx context.Context, method, url string, payload any, notifyURL string) (int, []byte, error) {
 	var body io.Reader
 	if payload != nil {
 		var buf bytes.Buffer
@@ -123,6 +123,11 @@ func (c *MidtransClient) do(ctx context.Context, method, url string, payload any
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(c.ServerKey+":")))
+	if notifyURL != "" {
+		// URL notifikasi per transaksi, menggantikan Notification URL di dashboard. Dengan ini satu akun
+		// Midtrans bisa dipakai beberapa web: notifikasi tiap transaksi kembali ke web yang membuatnya.
+		req.Header.Set("X-Override-Notification", notifyURL)
+	}
 	res, err := c.HTTP.Do(req)
 	if err != nil {
 		return 0, nil, err
@@ -187,7 +192,7 @@ func buildSnap(r RedirectRequest) snapBody {
 }
 
 func (c *MidtransClient) CreateSnap(ctx context.Context, r RedirectRequest) (*RedirectResult, error) {
-	code, raw, err := c.do(ctx, http.MethodPost, c.SnapURL+"/snap/v1/transactions", buildSnap(r))
+	code, raw, err := c.do(ctx, http.MethodPost, c.SnapURL+"/snap/v1/transactions", buildSnap(r), r.NotifyURL)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +211,7 @@ func (c *MidtransClient) CreateSnap(ctx context.Context, r RedirectRequest) (*Re
 var wibMidtrans = time.FixedZone("WIB", 7*3600)
 
 func (c *MidtransClient) Status(ctx context.Context, orderID string) (*MidtransStatus, error) {
-	code, raw, err := c.do(ctx, http.MethodGet, c.APIURL+"/v2/"+orderID+"/status", nil)
+	code, raw, err := c.do(ctx, http.MethodGet, c.APIURL+"/v2/"+orderID+"/status", nil, "")
 	if err != nil {
 		return nil, err
 	}

@@ -283,9 +283,12 @@ func TestMidtransSnapFailureCancelsOrder(t *testing.T) {
 
 func TestMidtransClientSnapAndStatus(t *testing.T) {
 	var snapBodyGot map[string]any
-	var auth string
+	var auth, notify string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
+		if r.Method == "POST" {
+			notify = r.Header.Get("X-Override-Notification")
+		}
 		switch {
 		case r.Method == "POST" && r.URL.Path == "/snap/v1/transactions":
 			b, _ := io.ReadAll(r.Body)
@@ -305,9 +308,13 @@ func TestMidtransClientSnapAndStatus(t *testing.T) {
 	c := NewMidtrans("SB-Mid-server-key", false)
 	c.SnapURL, c.APIURL = srv.URL, srv.URL
 	res, err := c.CreateSnap(context.Background(), RedirectRequest{ReferenceID: "TDG-1", Product: "Lirasa Signature (new) dengan nama yang sangat panjang sekali melebihi batas", Amount: 249000,
-		BuyerName: "Raka & Sekar", BuyerEmail: "r@contoh.id", ReturnURL: "https://lirasa/app/bayar/TDG-1", ExpiredHours: 24})
+		BuyerName: "Raka & Sekar", BuyerEmail: "r@contoh.id", ReturnURL: "https://lirasa/app/bayar/TDG-1", ExpiredHours: 24,
+		NotifyURL: "https://lirasa/api/v1/webhooks/midtrans"})
 	if err != nil || res.SessionID != "tok-1" || !strings.Contains(res.URL, "tok-1") {
 		t.Fatalf("snap: %v %+v", err, res)
+	}
+	if notify != "https://lirasa/api/v1/webhooks/midtrans" {
+		t.Fatalf("URL notifikasi per transaksi tidak dikirim: %q", notify)
 	}
 	if auth != "Basic "+base64.StdEncoding.EncodeToString([]byte("SB-Mid-server-key:")) {
 		t.Fatalf("auth salah: %s", auth)
