@@ -16,6 +16,7 @@
 - [ ] Uptime check setiap 1 menit ke `/healthz` dan ke 3 halaman undangan aktif (`/demo-majalah` dsb.).
 - [ ] Alert bila callback pembayaran gagal diverifikasi lebih dari 3 kali per jam (log `callback pembayaran`, `notifikasi Midtrans`).
 - [ ] Midtrans: Notification URL `https://lirasa.arvepos.com/api/v1/webhooks/midtrans` diisi di dashboard, `MIDTRANS_MODE=production` setelah akun aktif.
+- [ ] Tripay (bila dipakai): URL Callback merchant `https://lirasa.arvepos.com/api/v1/webhooks/tripay`, `TRIPAY_MODE=production` setelah merchant aktif.
 
 ## Pembayaran
 - [ ] `IPAYMU_MODE=sandbox`: uji QRIS, VA, e-wallet, retail. Pastikan callback ganda tidak menggandakan invoice.

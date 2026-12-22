@@ -9,7 +9,7 @@ di-embed ke binary Go, jadi di server cukup **satu file** `undangan-lirasa`.
 | Frontend | React 19 + TypeScript (esbuild), Tailwind v4 di dashboard |
 | Login | Email + kata sandi (bcrypt), verifikasi kode lewat Gmail SMTP |
 | Gambar | Cloudinary (foto undangan & ornamen tema) |
-| Bayar | Midtrans Snap atau iPaymu, dipilih lewat `PAYMENT_GATEWAY` (mode `fake` untuk coba lokal) |
+| Bayar | iPaymu, Midtrans Snap atau Tripay, dipilih lewat `PAYMENT_GATEWAY` (mode `fake` untuk coba lokal) |
 
 ---
 
@@ -82,8 +82,9 @@ Pakai Docker: `docker build -t tandang . && docker run --env-file .env -p 8080:8
 | `SMTP_USER`, `SMTP_PASS` | kosong = kode di terminal | Gmail + App Password (lihat bawah) |
 | `REDIS_URL` | kosong | opsional, perlu bila server lebih dari satu |
 | `CLOUDINARY_*` | kosong | wajib untuk upload foto pasangan |
-| `PAYMENT_GATEWAY` | `ipaymu` | `midtrans` atau `ipaymu`: gateway untuk tagihan **baru** |
+| `PAYMENT_GATEWAY` | `ipaymu` | `ipaymu`, `midtrans` atau `tripay`: gateway untuk tagihan **baru** |
 | `MIDTRANS_MODE` | `fake` | `sandbox` atau `production` + `MIDTRANS_SERVER_KEY` (wajib bila `PAYMENT_GATEWAY=midtrans`) |
+| `TRIPAY_MODE` | `fake` | `sandbox` atau `production` + `TRIPAY_API_KEY`, `TRIPAY_PRIVATE_KEY`, `TRIPAY_MERCHANT_CODE` (wajib bila `PAYMENT_GATEWAY=tripay`), `TRIPAY_METHOD` (bawaan `QRIS`) |
 | `IPAYMU_MODE` | `fake` | `production` + `IPAYMU_VA`, `IPAYMU_API_KEY` (boleh kosong di produksi bila `PAYMENT_GATEWAY=midtrans`) |
 | `ARVE_AGENT_REPORT_URL`, `ARVE_AGENT_REPORT_TOKEN` | kosong = mati | opsional, ringkasan harian ke ARVE Agent (lihat bawah) |
 
@@ -121,6 +122,30 @@ Keamanan alur Midtrans:
 - Gagal menghubungi Midtrans dijawab 503 supaya Midtrans mengulang; order tidak dikenal (tombol tes di dashboard) dijawab 200.
 - Polling cadangan dan halaman status `/app/bayar/{ref}` juga mengecek ulang ke Midtrans.
 - Mode `fake` (dev) memakai simulator `/dev/midtrans/{ref}` yang mengirim notifikasi bertanda tangan.
+
+### Tripay (pilihan ketiga)
+Tripay memakai closed payment: satu metode per tagihan (`TRIPAY_METHOD`, bawaan `QRIS`; contoh lain `BRIVA`, `BCAVA`, `MANDIRIVA`,
+`ALFAMART`), lalu pelanggan diarahkan ke halaman checkout Tripay. Tagihan berlaku 24 jam.
+
+Cara memasang:
+1. Daftar di **tripay.co.id** sebagai merchant, pakai merchant khusus Lirasa (satu merchant per usaha; satu merchant untuk beberapa usaha hanya bila Tripay mengizinkannya).
+2. Di menu **Merchant > Detail** (mode Sandbox dulu), salin **API Key**, **Private Key** dan **Kode Merchant**.
+3. Isi **URL Callback** merchant dengan `https://lirasa.arvepos.com/api/v1/webhooks/tripay`. Server juga mengirim URL ini per transaksi (`callback_url`).
+4. Isi `.env` lalu redeploy:
+   ```
+   PAYMENT_GATEWAY=tripay
+   TRIPAY_MODE=sandbox            # ganti production setelah merchant aktif
+   TRIPAY_API_KEY=DEV-xxxx
+   TRIPAY_PRIVATE_KEY=xxxxx-xxxxx-xxxxx-xxxxx-xxxxx
+   TRIPAY_MERCHANT_CODE=T0000
+   TRIPAY_METHOD=QRIS
+   ```
+
+Keamanan alur Tripay: callback wajib `X-Callback-Signature` = HMAC-SHA256(body mentah, Private Key) (salah = 401), event selain
+`payment_status` diabaikan, dan status selalu dicek ulang lewat `transaction/detail` dengan reference milik order itu.
+Lunas hanya bila `PAID`, `merchant_ref` sama dan nominal sama dengan tagihan (boleh ditambah biaya yang dibebankan ke pembeli).
+`EXPIRED`/`FAILED` mengedaluwarsakan tagihan. Callback ganda dicatat sekali; polling dan halaman status ikut mengecek ulang.
+Mode `fake` memakai simulator `/dev/tripay/{reference}`.
 
 ### Cek kredensial iPaymu
 Bila bayar gagal dengan log `iPaymu gagal membuat tagihan ... 401 unauthorized signature`, jalankan di server:

@@ -662,3 +662,42 @@ func TestFakeMidtransSimulatorPage(t *testing.T) {
 		t.Fatalf("simulator bayar harus melunasi: %s", got.Status)
 	}
 }
+
+func TestTripayWebhookEndToEnd(t *testing.T) {
+	a, st, _ := newApp(t)
+	tp := payment.NewFakeTripay("http://x")
+	a.Pay.Tripay, a.Pay.Active, a.FakeTripay = tp, payment.GatewayTripay, tp
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature"}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if w.Code != 201 || res.Order.Gateway != payment.GatewayTripay {
+		t.Fatalf("order: %d %s", w.Code, w.Body)
+	}
+	post := func(body []byte, sig string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/api/v1/webhooks/tripay", strings.NewReader(string(body)))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Callback-Signature", sig)
+		r.Header.Set("X-Callback-Event", "payment_status")
+		rw := httptest.NewRecorder()
+		a.Handler().ServeHTTP(rw, r)
+		return rw
+	}
+	raw, sig := tp.SetStatus(res.Order.GatewayRef, "PAID")
+	if rw := post(raw, strings.Repeat("0", 64)); rw.Code != 401 {
+		t.Fatalf("signature salah harus 401, %d", rw.Code)
+	}
+	unknown := []byte(`{"reference":"DEV-X","merchant_ref":"TDG-TIDAK-ADA","status":"PAID"}`)
+	if rw := post(unknown, payment.TripayCallbackSignature(unknown, payment.FakeTripayPrivateKey)); rw.Code != 200 {
+		t.Fatalf("order tidak dikenal harus 200, %d", rw.Code)
+	}
+	if rw := post(raw, sig); rw.Code != 200 || !strings.Contains(rw.Body.String(), `"success":true`) {
+		t.Fatalf("callback asli: %d %s", rw.Code, rw.Body)
+	}
+	if got, _ := st.GetInvitation(context.Background(), inv.ID); got.Status != domain.StatusActive {
+		t.Fatalf("undangan harus aktif: %s", got.Status)
+	}
+}

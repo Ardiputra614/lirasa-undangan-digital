@@ -37,6 +37,8 @@ type App struct {
 	Fake     *payment.Fake // hanya saat IPAYMU_MODE=fake
 	// FakeMidtrans hanya ada saat MIDTRANS_MODE=fake (dev).
 	FakeMidtrans *payment.FakeMidtrans
+	// FakeTripay hanya ada saat TRIPAY_MODE=fake (dev).
+	FakeTripay *payment.FakeTripay
 	Cloud        *media.Cloudinary
 	Purger       payment.Purger
 	Now          func() time.Time

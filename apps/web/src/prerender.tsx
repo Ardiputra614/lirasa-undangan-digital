@@ -134,7 +134,7 @@ function PriceTable() {
 const FAQ: [string, string][] = [
   ['Berapa harga undangan digital di Lirasa?', 'Paket Hemat mulai Rp75.000, Essentials Rp129.000, dan Signature Rp249.000. Bayar sekali per acara; kuota link nama tamu mengikuti paket.'],
   ['Apakah undangan saya muncul di Google?', 'Tidak, secara bawaan. Halaman undangan diberi noindex dan data tamu tidak pernah ada di HTML publik. Anda bisa mengaktifkan "tampilkan di Google" bila mau.'],
-  ['Metode pembayaran apa saja yang tersedia?', 'QRIS, Virtual Account, e-wallet, Alfamart/Indomaret, dan kartu lewat penyedia pembayaran resmi (Midtrans atau iPaymu). Undangan aktif otomatis setelah pembayaran terverifikasi.'],
+  ['Metode pembayaran apa saja yang tersedia?', 'QRIS, Virtual Account, e-wallet, Alfamart/Indomaret, dan kartu lewat penyedia pembayaran resmi (Midtrans, Tripay, atau iPaymu). Undangan aktif otomatis setelah pembayaran terverifikasi.'],
   ['Bagaimana aturan refund?', 'Uang kembali penuh dalam 7 hari bila undangan belum dibuka oleh lebih dari 20 tamu unik.'],
 ];
 const faqLd = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
@@ -172,7 +172,7 @@ const DOCS: { path: string; h1: string; description: string; body: [string, stri
     body: [
       ['Data yang kami kumpulkan', ['Akun: nama, email, dan kata sandi yang disimpan dalam bentuk hash.', 'Undangan: nama mempelai dan orang tua, jadwal, lokasi, foto, dan nomor rekening yang Anda isikan.', 'Tamu: nama, nomor WhatsApp (disimpan terenkripsi), konfirmasi kehadiran, dan ucapan.', 'Teknis: cookie sesi untuk menjaga Anda tetap masuk dan catatan akses untuk keamanan.']],
       ['Tujuan', ['Data dipakai untuk menampilkan undangan, memproses pembayaran, mengirim kode verifikasi, dan mencegah penyalahgunaan. Kami tidak menjual data Anda.']],
-      ['Pihak yang memproses', ['Midtrans atau iPaymu (pembayaran), Cloudinary (foto), penyedia database, email, dan jaringan pengiriman halaman. Mereka hanya menerima data yang diperlukan untuk layanannya.']],
+      ['Pihak yang memproses', ['Midtrans, Tripay, atau iPaymu (pembayaran), Cloudinary (foto), penyedia database, email, dan jaringan pengiriman halaman. Mereka hanya menerima data yang diperlukan untuk layanannya.']],
       ['Penyimpanan', ['Setelah masa aktif habis, data undangan dan tamu dihapus 90 hari kemudian. Halaman undangan tidak diindeks mesin pencari kecuali Anda mengaktifkannya.']],
       ['Hak Anda', ['Sesuai UU PDP No. 27/2022, Anda dapat meminta salinan, perbaikan, atau penghapusan data lewat halaman Kontak. Saat memasukkan data tamu, pastikan Anda sudah mendapat persetujuan mereka.']],
     ] },
@@ -181,7 +181,7 @@ const DOCS: { path: string; h1: string; description: string; body: [string, stri
       ['Kredit gambar', ['Gunungan pada tema Kawung Emas diolah dari foto koleksi Tropenmuseum (TMnr 2267-176) di Wikimedia Commons, lisensi CC BY-SA 3.0; hasil olahannya tersedia dengan lisensi yang sama.']],
       ['Layanan', ['Lirasa by ARVEPoS menyediakan undangan pernikahan digital. Dengan memakai layanan ini, Anda menyetujui ketentuan berikut.']],
       ['Akun', ['Anda bertanggung jawab menjaga kerahasiaan kata sandi dan seluruh aktivitas di akun Anda.']],
-      ['Paket dan pembayaran', ['Bayar sekali per undangan lewat Midtrans atau iPaymu. Batas foto, rekening, sesi acara, dan kuota link nama mengikuti paket yang dibeli. Undangan aktif setelah pembayaran terverifikasi.']],
+      ['Paket dan pembayaran', ['Bayar sekali per undangan lewat Midtrans, Tripay, atau iPaymu. Batas foto, rekening, sesi acara, dan kuota link nama mengikuti paket yang dibeli. Undangan aktif setelah pembayaran terverifikasi.']],
       ['Masa aktif', ['Undangan aktif sampai 3 bulan setelah acara terakhir, paling cepat 3 bulan dan paling lama 12 bulan sejak pembayaran pertama.']],
       ['Isi undangan', ['Anda menjamin berhak memakai foto dan data yang diunggah. Dilarang memuat penipuan, pornografi, ujaran kebencian, atau melanggar hukum. Kami dapat menonaktifkan undangan yang melanggar.']],
       ['Batas tanggung jawab', ['Kami berusaha menjaga layanan selalu tersedia, tetapi gangguan jaringan atau pihak ketiga dapat terjadi. Tanggung jawab kami paling banyak sebesar biaya yang Anda bayarkan.']],
@@ -378,7 +378,7 @@ async function main() {
 - Refund penuh dalam 7 hari bila undangan belum dibuka lebih dari 20 tamu unik.
 
 ## Fakta
-- Pembayaran: QRIS, Virtual Account, e-wallet, retail, kartu (Midtrans atau iPaymu).
+- Pembayaran: QRIS, Virtual Account, e-wallet, retail, kartu (Midtrans, Tripay, atau iPaymu).
 - Privasi: halaman undangan noindex secara bawaan; data tamu tidak ada di HTML publik; data dihapus 90 hari setelah kedaluwarsa.
 - Tema: ${themes.map((t) => t.name).join(', ')}.
 

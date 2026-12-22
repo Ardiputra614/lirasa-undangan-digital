@@ -2,8 +2,11 @@ package payment
 
 import (
 	"context"
+	"crypto/hmac"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -177,4 +180,85 @@ func (f *FakeMidtrans) SetStatus(orderID, txStatus, fraud string) *MidtransNotif
 	gross := fmt.Sprintf("%d.00", t.GrossAmount)
 	return &MidtransNotification{OrderID: orderID, StatusCode: t.StatusCode, GrossAmount: gross, TransactionID: t.TransactionID,
 		TransactionStatus: txStatus, FraudStatus: fraud, SignatureKey: MidtransSignature(orderID, t.StatusCode, gross, FakeServerKey)}
+}
+
+// FakeTripayPrivateKey adalah private key FakeTripay, dipakai simulator dan tes untuk menandatangani callback.
+const FakeTripayPrivateKey = "fake-tripay-private-key"
+
+// FakeTripay meniru Tripay untuk dev lokal (TRIPAY_MODE=fake) dan test.
+// Halaman simulasi /dev/tripay/{reference} mengubah status lalu mengirim callback ke webhook.
+type FakeTripay struct {
+	mu         sync.Mutex
+	BaseURL    string
+	FailCreate error
+	DetailErr  error
+	trx        map[string]*TripayTransaction // by reference
+	seq        int
+	// AmountOverride: nominal yang dilaporkan detail, untuk mensimulasikan nominal tidak cocok.
+	AmountOverride map[string]int
+}
+
+func NewFakeTripay(baseURL string) *FakeTripay {
+	return &FakeTripay{BaseURL: baseURL, trx: map[string]*TripayTransaction{}, AmountOverride: map[string]int{}}
+}
+
+func (f *FakeTripay) Create(_ context.Context, r RedirectRequest) (*RedirectResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.FailCreate != nil {
+		return nil, f.FailCreate
+	}
+	f.seq++
+	ref := fmt.Sprintf("DEV-T%05d", f.seq)
+	f.trx[ref] = &TripayTransaction{Reference: ref, MerchantRef: r.ReferenceID, Status: "UNPAID", Amount: r.Amount}
+	return &RedirectResult{SessionID: ref, URL: f.BaseURL + "/dev/tripay/" + ref}, nil
+}
+
+func (f *FakeTripay) Detail(_ context.Context, ref string) (*TripayTransaction, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.DetailErr != nil {
+		return nil, f.DetailErr
+	}
+	t, ok := f.trx[ref]
+	if !ok {
+		return nil, ErrTripayNotFound
+	}
+	c := *t
+	if a, ok := f.AmountOverride[ref]; ok {
+		c.Amount = a
+	}
+	return &c, nil
+}
+
+func (f *FakeTripay) ValidCallback(raw []byte, sig string) bool {
+	return hmac.Equal([]byte(strings.ToLower(sig)), []byte(TripayCallbackSignature(raw, FakeTripayPrivateKey)))
+}
+
+func (f *FakeTripay) Get(ref string) (*TripayTransaction, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, ok := f.trx[ref]
+	if !ok {
+		return nil, false
+	}
+	c := *t
+	return &c, true
+}
+
+// SetStatus mengubah status transaksi lalu mengembalikan body callback dan signature-nya, seperti yang dikirim Tripay.
+func (f *FakeTripay) SetStatus(ref, status string) ([]byte, string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, ok := f.trx[ref]
+	if !ok {
+		return nil, ""
+	}
+	t.Status = status
+	if status == "PAID" {
+		t.PaidAt = time.Unix(1766390400, 0)
+	}
+	raw, _ := json.Marshal(map[string]any{"reference": ref, "merchant_ref": t.MerchantRef, "status": status, "total_amount": t.Amount,
+		"is_closed_payment": 1, "paid_at": t.PaidAt.Unix()})
+	return raw, TripayCallbackSignature(raw, FakeTripayPrivateKey)
 }

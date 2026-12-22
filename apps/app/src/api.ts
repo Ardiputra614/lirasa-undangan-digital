@@ -44,7 +44,7 @@ export function useThemes() {
   return t;
 }
 
-// Buat ulang tagihan untuk order yang sama (paket, jenis, dan promo sama) lalu langsung ke halaman pembayaran (iPaymu atau Midtrans).
+// Buat ulang tagihan untuk order yang sama (paket, jenis, dan promo sama) lalu langsung ke halaman pembayaran (iPaymu, Midtrans, atau Tripay).
 // Tagihan lama yang masih pending tanpa link pembayaran dibatalkan dulu.
 export async function payAgain(o: { reference_id: string; invitation_id: string; package: string; kind: string; status: string; promo_code?: string }) {
   if (o.status === 'pending') await api('POST', `/orders/${o.reference_id}/cancel`, {}).catch(() => undefined);

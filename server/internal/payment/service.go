@@ -36,7 +36,8 @@ type Service struct {
 	Store     store.Store
 	Gateway   Gateway  // iPaymu: dipakai saat Active = "ipaymu", dan selalu untuk menyelesaikan order iPaymu lama
 	Midtrans  Midtrans // nil bila Midtrans tidak dikonfigurasi
-	Active    string   // gateway untuk tagihan baru: "ipaymu" (default) | "midtrans" (PAYMENT_GATEWAY)
+	Tripay    Tripay   // nil bila Tripay tidak dikonfigurasi
+	Active    string   // gateway untuk tagihan baru: "ipaymu" (default) | "midtrans" | "tripay" (PAYMENT_GATEWAY)
 	Notify    Notifier
 	Purge     Purger
 	Media     MediaDeleter
@@ -62,16 +63,20 @@ var (
 
 // ActiveGateway: gateway yang dipakai untuk tagihan baru.
 func (s *Service) ActiveGateway() string {
-	if s.Active == GatewayMidtrans && s.Midtrans != nil {
+	switch {
+	case s.Active == GatewayMidtrans && s.Midtrans != nil:
 		return GatewayMidtrans
+	case s.Active == GatewayTripay && s.Tripay != nil:
+		return GatewayTripay
 	}
 	return GatewayIPaymu
 }
 
 // orderGateway: gateway yang membuat tagihan order ini. Order lama tanpa nilai = iPaymu.
 func orderGateway(o *domain.Order) string {
-	if o.Gateway == GatewayMidtrans {
-		return GatewayMidtrans
+	switch o.Gateway {
+	case GatewayMidtrans, GatewayTripay:
+		return o.Gateway
 	}
 	return GatewayIPaymu
 }
@@ -284,11 +289,15 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		ExpiredHours: 24,
 	}
 	var res *RedirectResult
-	if o.Gateway == GatewayMidtrans {
+	switch o.Gateway {
+	case GatewayTripay:
+		req.NotifyURL = s.APIURL + "/api/v1/webhooks/tripay"
+		res, err = s.Tripay.Create(ctx, req)
+	case GatewayMidtrans:
 		// URL notifikasi juga dikirim per transaksi (header X-Override-Notification).
 		req.NotifyURL = s.APIURL + "/api/v1/webhooks/midtrans"
 		res, err = s.Midtrans.CreateSnap(ctx, req)
-	} else {
+	default:
 		res, err = s.Gateway.CreateRedirect(ctx, req)
 	}
 	if err != nil {
@@ -325,6 +334,27 @@ func (s *Service) HandleMidtransNotification(ctx context.Context, raw []byte) (*
 	}
 	key := "midtrans:" + n.TransactionID + ":" + n.TransactionStatus + ":" + n.FraudStatus
 	return n, s.processEvent(ctx, GatewayMidtrans, key, n.OrderID, "", raw)
+}
+
+// HandleTripayCallback dipanggil dari POST /webhooks/tripay. X-Callback-Signature (HMAC-SHA256 body dengan
+// private key) wajib cocok, lalu status SELALU dicek ulang lewat transaction/detail Tripay sebelum order
+// ditandai paid. Event selain payment_status diabaikan.
+func (s *Service) HandleTripayCallback(ctx context.Context, raw []byte, signature, event string) (*TripayCallback, error) {
+	if s.Tripay == nil {
+		return nil, ErrGateway
+	}
+	if !s.Tripay.ValidCallback(raw, signature) {
+		return nil, ErrBadSignature
+	}
+	cb := &TripayCallback{}
+	if err := json.Unmarshal(raw, cb); err != nil || cb.Reference == "" || cb.MerchantRef == "" {
+		return cb, ErrBadCallback
+	}
+	if event != "" && event != "payment_status" {
+		return cb, nil
+	}
+	key := "tripay:" + cb.Reference + ":" + strings.ToUpper(cb.Status)
+	return cb, s.processEvent(ctx, GatewayTripay, key, cb.MerchantRef, cb.Reference, raw)
 }
 
 // processEvent: alur bersama callback iPaymu dan notifikasi Midtrans. Idempoten lewat idempotency key;
@@ -389,6 +419,15 @@ func (s *Service) flagLatePayment(ctx context.Context, gw, ref, trxID string) {
 	var paidID string
 	var amount int
 	switch gw {
+	case GatewayTripay:
+		if s.Tripay == nil || trxID == "" {
+			return
+		}
+		t, err := s.Tripay.Detail(ctx, trxID)
+		if err != nil || !t.IsPaid() || t.MerchantRef != ref {
+			return
+		}
+		paidID, amount = t.Reference, t.Amount
 	case GatewayMidtrans:
 		if s.Midtrans == nil {
 			return
@@ -431,8 +470,11 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 	if o.Status != domain.OrderPending {
 		return o, ErrOrderClosed
 	}
-	if orderGateway(o) == GatewayMidtrans {
+	switch orderGateway(o) {
+	case GatewayMidtrans:
 		return s.verifyMidtrans(ctx, o)
+	case GatewayTripay:
+		return s.verifyTripay(ctx, o, trxID)
 	}
 	if trxID == "" {
 		// Yang tersimpan di GatewayRef setelah checkout adalah SessionID iPaymu, bukan ID transaksi.
@@ -506,6 +548,50 @@ func (s *Service) verifyMidtrans(ctx context.Context, o *domain.Order) (*domain.
 		paidAt = s.Now()
 	}
 	return s.markPaid(ctx, o.ReferenceID, st.TransactionID, paidAt)
+}
+
+// verifyTripay: transaction/detail Tripay adalah satu-satunya bukti lunas. Reference yang dicek adalah milik
+// order (GatewayRef dari checkout), merchant_ref harus sama dan nominal sama dengan tagihan (dengan atau tanpa
+// biaya yang dibebankan ke pembeli). Dipanggil dengan kunci order dipegang.
+func (s *Service) verifyTripay(ctx context.Context, o *domain.Order, trxID string) (*domain.Order, error) {
+	if s.Tripay == nil {
+		return nil, fmt.Errorf("%w: Tripay belum dikonfigurasi untuk order %s", ErrGateway, o.ReferenceID)
+	}
+	ref := o.GatewayRef
+	if ref == "" {
+		ref = trxID
+	}
+	if ref == "" {
+		return o, ErrNotPaid
+	}
+	if trxID != "" && o.GatewayRef != "" && !strings.EqualFold(trxID, o.GatewayRef) {
+		return nil, fmt.Errorf("%w: reference Tripay %s bukan milik order ini", ErrRefMismatch, trxID)
+	}
+	t, err := s.Tripay.Detail(ctx, ref)
+	if errors.Is(err, ErrTripayNotFound) {
+		return o, ErrNotPaid
+	}
+	if err != nil {
+		return nil, err
+	}
+	if t.MerchantRef != o.ReferenceID {
+		return nil, ErrRefMismatch
+	}
+	if t.IsClosed() {
+		return s.expireOrder(ctx, o)
+	}
+	if !t.IsPaid() {
+		return o, fmt.Errorf("%w: status Tripay %s, reference %s", ErrNotPaid, t.Status, t.Reference)
+	}
+	if want := o.Amount - o.Discount; !t.Covers(want) {
+		s.Log.Error("nominal Tripay berbeda dari tagihan, tidak ditandai lunas", "ref", o.ReferenceID, "tagihan", want, "amount", t.Amount, "fee_customer", t.FeeCustomer)
+		return nil, fmt.Errorf("%w: tagihan %d, Tripay %d", ErrAmountMismatch, want, t.Amount)
+	}
+	paidAt := t.PaidAt
+	if paidAt.IsZero() {
+		paidAt = s.Now()
+	}
+	return s.markPaid(ctx, o.ReferenceID, t.Reference, paidAt)
 }
 
 // ManualPay: superadmin menandai order lunas secara manual (mis. transfer bank). Memakai jalur markPaid yang sama,

@@ -531,6 +531,37 @@ func (a *App) fakeMidtransPay(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/app/bayar/"+ref+"?order_id="+ref, http.StatusSeeOther)
 }
 
+// ---------- Simulator Tripay (TRIPAY_MODE=fake) ----------
+
+func (a *App) fakeTripayPage(w http.ResponseWriter, r *http.Request) {
+	t, ok := a.FakeTripay.Get(r.PathValue("ref"))
+	if !ok {
+		a.notFound(w)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Tampilan sama dengan simulator iPaymu: tombol bayar dan kedaluwarsa mengirim callback bertanda tangan.
+	_ = fakeTpl.Execute(w, map[string]any{"ReferenceID": t.MerchantRef, "AmountFmt": rupiah(t.Amount), "StatusDesc": "Tripay " + t.Status})
+}
+
+func (a *App) fakeTripayPay(w http.ResponseWriter, r *http.Request) {
+	ref := r.PathValue("ref")
+	t, ok := a.FakeTripay.Get(ref)
+	if !ok {
+		a.notFound(w)
+		return
+	}
+	status := "PAID"
+	if r.FormValue("act") == "expire" {
+		status = "EXPIRED"
+	}
+	raw, sig := a.FakeTripay.SetStatus(ref, status)
+	if _, err := a.Pay.HandleTripayCallback(r.Context(), raw, sig, "payment_status"); err != nil {
+		a.Log.Error("fake callback tripay", "err", err)
+	}
+	http.Redirect(w, r, "/app/bayar/"+t.MerchantRef, http.StatusSeeOther)
+}
+
 // /dev/themes: ketiga tema dengan data contoh (Prompt 3).
 func (a *App) devThemes(w http.ResponseWriter, r *http.Request) {
 	if !a.Cfg.Dev() {
