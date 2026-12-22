@@ -299,6 +299,11 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		Gateway:      gateway,
 		ExpiresAt:    now.Add(domain.OrderTTL),
 	}
+	if gateway == GatewayTripay {
+		// Batas bayar Tripay berbeda per channel (QRIS paling lama 60 menit); order ikut batas itu supaya
+		// link yang sudah kedaluwarsa di Tripay tidak dipakai ulang.
+		o.ExpiresAt = now.Add(s.Tripay.ExpiryFor(domain.OrderTTL))
+	}
 	if err := s.Store.CreateOrder(ctx, o); err != nil {
 		return nil, err
 	}
@@ -332,6 +337,7 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 	switch o.Gateway {
 	case GatewayTripay:
 		req.NotifyURL = s.APIURL + "/api/v1/webhooks/tripay"
+		req.ExpiresAt = o.ExpiresAt
 		res, err = s.Tripay.Create(ctx, req)
 	case GatewayMidtrans, GatewayMidtransCard:
 		// URL notifikasi juga dikirim per transaksi (header X-Override-Notification).

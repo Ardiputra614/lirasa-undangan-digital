@@ -37,6 +37,8 @@ type RedirectRequest struct {
 	CancelURL    string
 	NotifyURL    string
 	ExpiredHours int
+	// ExpiresAt: batas bayar tepat (dipakai Tripay, yang batasnya berbeda per channel). Kosong = ExpiredHours.
+	ExpiresAt time.Time
 	// CardOnly: halaman bayar hanya menampilkan kartu kredit/debit (dipakai Midtrans untuk pembeli luar negeri).
 	CardOnly bool
 }

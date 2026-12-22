@@ -28,6 +28,41 @@ type Tripay interface {
 	Detail(ctx context.Context, reference string) (*TripayTransaction, error)
 	// ValidCallback memeriksa X-Callback-Signature: hex(HMAC-SHA256(body mentah, private key)).
 	ValidCallback(raw []byte, signature string) bool
+	// ExpiryFor: batas bayar untuk metode klien ini, want dipotong ke rentang yang diizinkan Tripay.
+	ExpiryFor(want time.Duration) time.Duration
+}
+
+// tripayExpiryLimits: batas bayar minimum dan maksimum (menit) per channel, dari tabel
+// "Daftar Channel & Biaya" (kolom Min Expired dan Max Expired) di https://tripay.co.id/developer.
+// Mis. QRIS hanya boleh 10 sampai 60 menit, sehingga batas 24 jam membuat tagihan ditolak.
+var tripayExpiryLimits = map[string][2]int{
+	"QRIS": {10, 60}, "QRISC": {10, 1440}, "QRIS2": {10, 1440}, "QRIS_SHOPEEPAY": {10, 60},
+	"PERMATAVA": {60, 4320}, "MANDIRIVA": {60, 4320},
+	"BNIVA": {15, 1440}, "OTHERBANKVA": {15, 1440},
+	"BCAVA": {15, 4320}, "CIMBVA": {15, 4320}, "OCBCVA": {15, 4320}, "DANAMONVA": {15, 4320}, "BCASVA": {15, 4320}, "JATIMVA": {15, 4320},
+	"MUAMALATVA": {60, 180}, "BSIVA": {60, 180},
+	"ALFAMART": {60, 1440}, "ALFAMIDI": {60, 1440}, "INDOMARET": {15, 4320},
+	"OVO": {15, 4320}, "DANA": {15, 60}, "SHOPEEPAY": {15, 60},
+}
+
+// TripayExpiry memotong batas bayar yang diinginkan ke rentang channel. Channel yang tidak ada di tabel
+// memakai want, paling lama 24 jam (batas bawaan Tripay bila expired_time tidak diisi).
+func TripayExpiry(method string, want time.Duration) time.Duration {
+	if want <= 0 {
+		want = 24 * time.Hour
+	}
+	lim, ok := tripayExpiryLimits[strings.ToUpper(strings.TrimSpace(method))]
+	if !ok {
+		lim = [2]int{1, 1440}
+	}
+	lo, hi := time.Duration(lim[0])*time.Minute, time.Duration(lim[1])*time.Minute
+	if want > hi {
+		return hi
+	}
+	if want < lo {
+		return lo
+	}
+	return want
 }
 
 // TripayTransaction adalah hasil transaction/detail, satu-satunya sumber kebenaran status lunas Tripay.
@@ -118,10 +153,15 @@ type tripayItem struct {
 	Quantity int    `json:"quantity"`
 }
 
+func (c *TripayClient) ExpiryFor(want time.Duration) time.Duration {
+	return TripayExpiry(c.Method, want)
+}
+
 func (c *TripayClient) Create(ctx context.Context, r RedirectRequest) (*RedirectResult, error) {
-	hours := r.ExpiredHours
-	if hours <= 0 {
-		hours = 24
+	// Batas bayar: ExpiresAt dari order bila ada, selain itu ExpiredHours; selalu dalam rentang channel.
+	exp := c.Now().Add(c.ExpiryFor(time.Duration(r.ExpiredHours) * time.Hour))
+	if !r.ExpiresAt.IsZero() {
+		exp = r.ExpiresAt
 	}
 	payload := map[string]any{
 		"method":         c.Method,
@@ -132,7 +172,7 @@ func (c *TripayClient) Create(ctx context.Context, r RedirectRequest) (*Redirect
 		"order_items":    []tripayItem{{SKU: r.ReferenceID, Name: r.Product, Price: r.Amount, Quantity: 1}},
 		"callback_url":   r.NotifyURL,
 		"return_url":     r.ReturnURL,
-		"expired_time":   c.Now().Add(time.Duration(hours) * time.Hour).Unix(),
+		"expired_time":   exp.Unix(),
 		"signature":      TripaySignature(c.MerchantCode, r.ReferenceID, r.Amount, c.PrivateKey),
 	}
 	if r.BuyerPhone != "" {

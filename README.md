@@ -149,7 +149,12 @@ Keamanan alur Midtrans:
 
 ### Tripay (gateway bawaan)
 Tripay memakai closed payment: satu metode per tagihan (`TRIPAY_METHOD`, bawaan `QRIS`; contoh lain `BRIVA`, `BCAVA`, `MANDIRIVA`,
-`ALFAMART`), lalu pelanggan diarahkan ke halaman checkout Tripay. Tagihan berlaku 24 jam.
+`ALFAMART`), lalu pelanggan diarahkan ke halaman checkout Tripay.
+
+Batas bayar mengikuti rentang tiap channel di tabel "Daftar Channel & Biaya" [dokumentasi Tripay](https://tripay.co.id/developer):
+**QRIS paling lama 60 menit** (juga DANA, ShopeePay, QRIS ShopeePay), BSIVA/MUAMALATVA 3 jam, VA lain dan gerai 24 jam.
+Channel yang tidak ada di tabel (mis. `BRIVA`) memakai 24 jam, bawaan Tripay. Order ikut batas yang sama (`orders.expires_at`),
+jadi link QRIS yang sudah lewat 60 menit tidak dipakai ulang; "Bayar sekarang" membuat tagihan baru.
 
 Cara memasang:
 1. Daftar di **tripay.co.id** sebagai merchant, pakai merchant khusus Lirasa (satu merchant per usaha; satu merchant untuk beberapa usaha hanya bila Tripay mengizinkannya).
@@ -200,7 +205,7 @@ Tabel dibuat otomatis. Migrasi memakai tabel `goose_db_version` (kompatibel deng
 jadi aman dijalankan berulang kali dan dari beberapa server sekaligus.
 
 ### Perilaku pembayaran dan status undangan
-- **Bayar sekarang** memakai ulang tagihan pending yang masih berlaku (paket, jenis, dan promo sama), jadi tidak ada tagihan menggantung. Tagihan berlaku 24 jam.
+- **Bayar sekarang** memakai ulang tagihan pending yang masih berlaku (paket, jenis, dan promo sama), jadi tidak ada tagihan menggantung. Tagihan berlaku 24 jam, kecuali Tripay yang mengikuti batas channel (QRIS 60 menit).
 - **Gateway gagal** (iPaymu atau Midtrans) saat membuat tagihan: pelanggan melihat HTTP 502 "layanan pembayaran sedang bermasalah, coba lagi sebentar"; order dibatalkan otomatis dan penyebab asli ada di log server (`gateway gagal membuat tagihan`).
 - **Batalkan tagihan** (`POST /api/v1/orders/{ref}/cancel`): hanya di database, belum membatalkan di iPaymu atau Midtrans. Undangan yang belum pernah lunas kembali ke `draft`.
 - **Hapus undangan**: undangan hilang dari daftar (status `archived`, slug dibebaskan). Tamu, RSVP, dan ucapan ikut terhapus; data pembayaran yang belum lunas (pending, kedaluwarsa, gagal) ikut dihapus, sedangkan order lunas dan refund tetap disimpan. Undangan yang pernah dibayar atau sudah dibersihkan sistem juga tidak tampil di daftar.
