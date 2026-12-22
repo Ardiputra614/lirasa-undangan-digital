@@ -21,7 +21,7 @@
 
 ## Pembayaran
 - [ ] `IPAYMU_MODE=sandbox`: uji QRIS, VA, e-wallet, retail. Pastikan callback ganda tidak menggandakan invoice.
-- [ ] Uji tagihan kedaluwarsa 24 jam dan polling saat callback terlambat.
+- [ ] Uji tagihan kedaluwarsa 24 jam dan polling saat callback terlambat. Tripay QRIS: tagihan kedaluwarsa setelah 60 menit, lalu "Bayar sekarang" membuat tagihan baru.
 - [ ] Ganti ke `production`, isi VA & API key produksi, uji 1 transaksi nyata lalu refund manual.
 
 ## Uji kompatibilitas

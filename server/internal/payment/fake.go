@@ -205,6 +205,18 @@ type FakeTripay struct {
 	seq        int
 	// AmountOverride: nominal yang dilaporkan detail, untuk mensimulasikan nominal tidak cocok.
 	AmountOverride map[string]int
+	// Method: channel yang disimulasikan (bawaan QRIS, sama dengan TRIPAY_METHOD bawaan).
+	Method string
+	// LastExpiresAt: batas bayar pada permintaan terakhir.
+	LastExpiresAt time.Time
+}
+
+func (f *FakeTripay) ExpiryFor(want time.Duration) time.Duration {
+	m := f.Method
+	if m == "" {
+		m = "QRIS"
+	}
+	return TripayExpiry(m, want)
 }
 
 func NewFakeTripay(baseURL string) *FakeTripay {
@@ -218,6 +230,7 @@ func (f *FakeTripay) Create(_ context.Context, r RedirectRequest) (*RedirectResu
 		return nil, f.FailCreate
 	}
 	f.seq++
+	f.LastExpiresAt = r.ExpiresAt
 	ref := fmt.Sprintf("DEV-T%05d", f.seq)
 	f.trx[ref] = &TripayTransaction{Reference: ref, MerchantRef: r.ReferenceID, Status: "UNPAID", Amount: r.Amount}
 	return &RedirectResult{SessionID: ref, URL: f.BaseURL + "/dev/tripay/" + ref}, nil
