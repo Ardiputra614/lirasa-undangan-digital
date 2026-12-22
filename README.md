@@ -97,9 +97,9 @@ Tagihan pending dari gateway lain tidak dipakai ulang: pelanggan yang bayar lagi
 Cara memasang:
 1. Daftar di **dashboard.midtrans.com** (akun bisnis, isi data usaha dan rekening pencairan). Sambil menunggu verifikasi, mode Sandbox sudah bisa dipakai.
 2. Buka **Settings > Access Keys**. Salin **Server Key** (Sandbox diawali `SB-Mid-server-`). Client Key tidak dipakai, karena pembayaran memakai halaman Snap (redirect).
-3. URL notifikasi dikirim server per transaksi (header `X-Override-Notification` ke
-   `https://lirasa.arvepos.com/api/v1/webhooks/midtrans`), jadi satu akun Midtrans bisa dipakai bersama web lain.
-   Isi juga **Settings > Payment > Notification URL** di dashboard dengan alamat itu bila akun hanya untuk Lirasa (cadangan).
+3. Buka **Settings > Payment > Notification URL**, isi `https://lirasa.arvepos.com/api/v1/webhooks/midtrans`.
+   Server juga mengirim URL ini per transaksi (header `X-Override-Notification`), sehingga notifikasi tetap sampai ke Lirasa.
+   Pakai akun/merchant Midtrans khusus Lirasa (kunci di env Lirasa sendiri). Satu akun untuk beberapa usaha hanya bila Midtrans mengizinkannya.
    Finish/Unfinish/Error Redirect URL boleh kosong; finish URL dikirim server per transaksi ke halaman status `/app/bayar/{ref}`.
 4. Isi `.env` lalu redeploy:
    ```

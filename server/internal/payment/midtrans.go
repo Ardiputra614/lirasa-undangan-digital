@@ -124,8 +124,8 @@ func (c *MidtransClient) do(ctx context.Context, method, url string, payload any
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(c.ServerKey+":")))
 	if notifyURL != "" {
-		// URL notifikasi per transaksi, menggantikan Notification URL di dashboard. Dengan ini satu akun
-		// Midtrans bisa dipakai beberapa web: notifikasi tiap transaksi kembali ke web yang membuatnya.
+		// URL notifikasi per transaksi (menggantikan Notification URL di dashboard), supaya notifikasi
+		// selalu kembali ke webhook web ini.
 		req.Header.Set("X-Override-Notification", notifyURL)
 	}
 	res, err := c.HTTP.Do(req)
