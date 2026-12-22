@@ -82,12 +82,15 @@ func Run() {
 		os.Exit(1)
 	}
 
-	if cfg.PaymentGateway != payment.GatewayIPaymu && cfg.PaymentGateway != payment.GatewayMidtrans && cfg.PaymentGateway != payment.GatewayTripay {
-		log.Error("PAYMENT_GATEWAY harus ipaymu, midtrans atau tripay", "nilai", cfg.PaymentGateway)
+	switch cfg.PaymentGateway {
+	case "", payment.GatewayIPaymu, payment.GatewayMidtrans, payment.GatewayTripay:
+	default:
+		log.Error("PAYMENT_GATEWAY harus kosong (otomatis), ipaymu, midtrans atau tripay", "nilai", cfg.PaymentGateway)
 		os.Exit(1)
 	}
 	var gw payment.Gateway
 	var fake *payment.Fake
+	ipaymuReady := true
 	switch cfg.IPaymuMode {
 	case "sandbox", "production":
 		gw = payment.NewIPaymu(cfg.IPaymuVA, cfg.IPaymuAPIKey, cfg.IPaymuMode == "sandbox")
@@ -97,9 +100,10 @@ func Run() {
 				log.Error("IPAYMU_MODE=fake dilarang di produksi")
 				os.Exit(1)
 			}
-			// Gateway lain aktif dan iPaymu belum dikonfigurasi: klien iPaymu tetap ada untuk order iPaymu lama
+			// Gateway lain dipakai dan iPaymu belum dikonfigurasi: klien iPaymu tetap ada untuk order iPaymu lama
 			// (bila ada), tetapi panggilannya akan gagal sampai IPAYMU_MODE/IPAYMU_VA/IPAYMU_API_KEY diisi.
-			log.Warn("iPaymu belum dikonfigurasi; tagihan baru memakai " + cfg.PaymentGateway)
+			// Bila ternyata tidak ada gateway lain yang siap, server berhenti di bawah.
+			ipaymuReady = false
 			gw = payment.NewIPaymu(cfg.IPaymuVA, cfg.IPaymuAPIKey, false)
 		} else {
 			fake = payment.NewFake(cfg.PublicURL)
@@ -169,6 +173,17 @@ func Run() {
 
 	paySvc := &payment.Service{Store: st, Gateway: gw, Midtrans: mt, Tripay: tp, Active: cfg.PaymentGateway, Notify: httpapi.LogNotifier{Log: log}, Purge: purger, Media: cloud,
 		PublicURL: cfg.PublicURL, APIURL: cfg.APIURL, Now: time.Now, Log: log}
+	active := paySvc.ActiveGateway()
+	if active == payment.GatewayIPaymu && !ipaymuReady {
+		log.Error("tidak ada gateway pembayaran yang siap: isi kunci Tripay, Midtrans, atau iPaymu (IPAYMU_MODE=fake dilarang di produksi)")
+		os.Exit(1)
+	}
+	if !ipaymuReady {
+		log.Warn("iPaymu belum dikonfigurasi; tagihan baru memakai " + active)
+	}
+	if cfg.PaymentGateway == "" {
+		log.Info("PAYMENT_GATEWAY kosong: gateway dipilih otomatis", "gateway", active)
+	}
 
 	app := &httpapi.App{
 		Cfg: cfg, Log: log, Store: st, Limiter: limiter,

@@ -22,6 +22,8 @@ import (
 const (
 	GatewayIPaymu   = "ipaymu"
 	GatewayMidtrans = "midtrans"
+	// GatewayMidtransCard: tagihan kartu kredit/debit internasional (pembeli luar negeri) lewat Snap Midtrans.
+	GatewayMidtransCard = "midtrans_card"
 )
 
 // Midtrans adalah kontrak ke Midtrans (Snap untuk membuat tagihan, GET Status untuk cek ulang).
@@ -155,6 +157,12 @@ type snapBody struct {
 		Unit     string `json:"unit"`
 		Duration int    `json:"duration"`
 	} `json:"expiry"`
+	EnabledPayments []string        `json:"enabled_payments,omitempty"`
+	CreditCard      *snapCreditCard `json:"credit_card,omitempty"`
+}
+
+type snapCreditCard struct {
+	Secure bool `json:"secure"` // 3D Secure wajib untuk kartu
 }
 
 type snapItem struct {
@@ -188,6 +196,10 @@ func buildSnap(r RedirectRequest) snapBody {
 		hours = 24
 	}
 	b.Expiry.Unit, b.Expiry.Duration = "hours", hours
+	if r.CardOnly {
+		b.EnabledPayments = []string{"credit_card"}
+		b.CreditCard = &snapCreditCard{Secure: true}
+	}
 	return b
 }
 

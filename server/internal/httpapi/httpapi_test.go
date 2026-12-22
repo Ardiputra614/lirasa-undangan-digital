@@ -701,3 +701,51 @@ func TestTripayWebhookEndToEnd(t *testing.T) {
 		t.Fatalf("undangan harus aktif: %s", got.Status)
 	}
 }
+
+func TestInternationalCardCheckout(t *testing.T) {
+	a, st, _ := newApp(t)
+	anon := a.as(t, st, "tamu@contoh.id", domain.RoleCustomer)
+	var pk struct {
+		Payment struct {
+			Gateway  string `json:"gateway"`
+			CardIntl bool   `json:"card_intl"`
+		} `json:"payment"`
+	}
+	_ = json.Unmarshal(anon.do("GET", "/api/v1/packages", "").Body.Bytes(), &pk)
+	if pk.Payment.CardIntl {
+		t.Fatal("tanpa Midtrans, pilihan luar negeri tidak boleh tampil")
+	}
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	if w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature","international":true}`); w.Code != 422 {
+		t.Fatalf("kartu internasional tanpa Midtrans harus 422, %d %s", w.Code, w.Body)
+	}
+
+	mt := payment.NewFakeMidtrans("http://x")
+	tp := payment.NewFakeTripay("http://x")
+	a.Pay.Midtrans, a.Pay.Tripay, a.Pay.Active, a.FakeMidtrans, a.FakeTripay = mt, tp, "", mt, tp
+	_ = json.Unmarshal(anon.do("GET", "/api/v1/packages", "").Body.Bytes(), &pk)
+	if pk.Payment.Gateway != payment.GatewayTripay || !pk.Payment.CardIntl {
+		t.Fatalf("bawaan harus Tripay dan kartu internasional tersedia: %+v", pk.Payment)
+	}
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature","international":true}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if w.Code != 201 || res.Order.Gateway != payment.GatewayMidtransCard || !mt.CardOnly(res.Order.ReferenceID) {
+		t.Fatalf("order kartu internasional: %d %s", w.Code, w.Body)
+	}
+	n := mt.SetStatus(res.Order.ReferenceID, "settlement", "accept")
+	b, _ := json.Marshal(n)
+	r := httptest.NewRequest("POST", "/api/v1/webhooks/midtrans", strings.NewReader(string(b)))
+	r.Header.Set("Content-Type", "application/json")
+	rw := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rw, r)
+	if rw.Code != 200 {
+		t.Fatalf("notifikasi Midtrans untuk tagihan kartu harus 200, %d", rw.Code)
+	}
+	if got, _ := st.GetInvitation(context.Background(), inv.ID); got.Status != domain.StatusActive {
+		t.Fatalf("undangan harus aktif setelah kartu lunas: %s", got.Status)
+	}
+}

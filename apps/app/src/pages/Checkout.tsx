@@ -13,6 +13,10 @@ export function Checkout({ id }: { id: string }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ reference_id: string; payment_url?: string; expires_at: string } | null>(null);
+  // Pilihan "bayar dari luar negeri": kartu kredit/debit internasional lewat Midtrans, hanya bila server menyediakannya.
+  const [cardIntl, setCardIntl] = useState(false);
+  const [intl, setIntl] = useState(false);
+  useEffect(() => { api<{ payment?: { card_intl?: boolean } }>('GET', '/packages').then((r) => setCardIntl(!!r.payment?.card_intl)).catch(() => setCardIntl(false)); }, []);
   useEffect(() => { api<Inv>('GET', `/invitations/${id}`).then((x) => { setInv(x); if (x.status === 'active') setPkg('signature'); }); }, [id]);
   useEffect(() => {
     if (!user) return;
@@ -37,7 +41,7 @@ export function Checkout({ id }: { id: string }) {
   const pay = async () => {
     setBusy(true); setErr('');
     try {
-      const r = await api<{ order: { reference_id: string; payment_url?: string; status: string } }>('POST', '/orders', { invitation_id: id, package: pkg, promo: promoRes ? promo : '' });
+      const r = await api<{ order: { reference_id: string; payment_url?: string; status: string } }>('POST', '/orders', { invitation_id: id, package: pkg, promo: promoRes ? promo : '', international: cardIntl && intl });
       if (r.order.payment_url) location.href = r.order.payment_url; else go(`/bayar/${r.order.reference_id}`);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
@@ -64,6 +68,15 @@ export function Checkout({ id }: { id: string }) {
           </div>
           {promoRes && <p className="text-sm text-sage mt-2">Kode {promoRes.code} berlaku: hemat {rupiah(promoRes.discount)}.</p>}
           <p className="text-[13px] text-muted mt-5 leading-6">Bayar dengan QRIS, Virtual Account, e-wallet, Alfamart/Indomaret, atau kartu. Undangan aktif otomatis setelah pembayaran terverifikasi. Refund penuh dalam 7 hari bila undangan belum dibuka lebih dari 20 tamu.</p>
+          {cardIntl && (
+            <label className="flex items-start gap-3 mt-4 text-sm cursor-pointer">
+              <input type="checkbox" className="mt-1" checked={intl} onChange={(e) => setIntl(e.target.checked)} />
+              <span>
+                <b className="font-semibold">Bayar dari luar negeri</b> (kartu kredit/debit internasional Visa, Mastercard, JCB, Amex)
+                <span className="block text-[13px] text-muted">Paying from abroad? Use an international card. Price is charged in Indonesian rupiah (IDR); your bank converts it to your currency.</span>
+              </span>
+            </label>
+          )}
         </Card>
         <Card className="p-5">
           <h2 className="font-display text-[26px] mb-3">Ringkasan</h2>

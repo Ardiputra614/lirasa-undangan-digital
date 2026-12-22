@@ -33,11 +33,13 @@ type MediaDeleter interface {
 }
 
 type Service struct {
-	Store     store.Store
-	Gateway   Gateway  // iPaymu: dipakai saat Active = "ipaymu", dan selalu untuk menyelesaikan order iPaymu lama
-	Midtrans  Midtrans // nil bila Midtrans tidak dikonfigurasi
-	Tripay    Tripay   // nil bila Tripay tidak dikonfigurasi
-	Active    string   // gateway untuk tagihan baru: "ipaymu" (default) | "midtrans" | "tripay" (PAYMENT_GATEWAY)
+	Store    store.Store
+	Gateway  Gateway  // iPaymu: dipakai saat Active = "ipaymu", dan selalu untuk menyelesaikan order iPaymu lama
+	Midtrans Midtrans // nil bila Midtrans tidak dikonfigurasi
+	Tripay   Tripay   // nil bila Tripay tidak dikonfigurasi
+	// Active: gateway untuk tagihan baru (PAYMENT_GATEWAY). Kosong = otomatis: Tripay bila dikonfigurasi,
+	// lalu Midtrans, lalu iPaymu. Nilai "ipaymu" | "midtrans" | "tripay" memaksa gateway itu.
+	Active    string
 	Notify    Notifier
 	Purge     Purger
 	Media     MediaDeleter
@@ -61,24 +63,53 @@ var (
 	ErrPaidButClosed  = errors.New("pembayaran diterima, tetapi undangan tidak bisa diaktifkan; tim akan menghubungi Anda untuk refund")
 )
 
-// ActiveGateway: gateway yang dipakai untuk tagihan baru.
+// ActiveGateway: gateway yang dipakai untuk tagihan baru (pembeli dalam negeri).
+// PAYMENT_GATEWAY kosong: Tripay bila kuncinya ada, lalu Midtrans, lalu iPaymu, supaya deploy yang belum
+// punya kunci Tripay tetap memakai gateway yang sudah jalan.
 func (s *Service) ActiveGateway() string {
 	switch {
 	case s.Active == GatewayMidtrans && s.Midtrans != nil:
 		return GatewayMidtrans
 	case s.Active == GatewayTripay && s.Tripay != nil:
 		return GatewayTripay
+	case s.Active == "" && s.Tripay != nil:
+		return GatewayTripay
+	case s.Active == "" && s.Midtrans != nil:
+		return GatewayMidtrans
 	}
 	return GatewayIPaymu
 }
 
+// CardIntlAvailable: pilihan "bayar dari luar negeri" (kartu kredit/debit internasional lewat Midtrans)
+// hanya tersedia bila Midtrans dikonfigurasi, apa pun gateway bawaannya.
+func (s *Service) CardIntlAvailable() bool { return s.Midtrans != nil }
+
+// checkoutGateway: nilai kolom gateway untuk tagihan baru.
+func (s *Service) checkoutGateway(international bool) string {
+	if international {
+		return GatewayMidtransCard
+	}
+	return s.ActiveGateway()
+}
+
 // orderGateway: gateway yang membuat tagihan order ini. Order lama tanpa nilai = iPaymu.
+// Tagihan kartu internasional dibuat lewat Midtrans, jadi diverifikasi sebagai Midtrans.
 func orderGateway(o *domain.Order) string {
 	switch o.Gateway {
 	case GatewayMidtrans, GatewayTripay:
 		return o.Gateway
+	case GatewayMidtransCard:
+		return GatewayMidtrans
 	}
 	return GatewayIPaymu
+}
+
+// rawGateway: nilai kolom gateway apa adanya (kosong = iPaymu), untuk membedakan tagihan kartu internasional.
+func rawGateway(o *domain.Order) string {
+	if o.Gateway == "" {
+		return GatewayIPaymu
+	}
+	return o.Gateway
 }
 
 func (s *Service) lock(ref string) func() {
@@ -103,11 +134,16 @@ type CheckoutInput struct {
 	BuyerName    string
 	BuyerEmail   string
 	BuyerPhone   string
+	// International: pembeli di luar negeri membayar dengan kartu kredit/debit internasional (Visa, Mastercard,
+	// JCB, Amex) lewat Snap Midtrans khusus kartu dengan 3D Secure. Harga tetap rupiah.
+	International bool
 }
+
+var ErrCardIntlUnavailable = errors.New("pembayaran kartu internasional belum tersedia")
 
 // reusablePending mengembalikan tagihan pending yang masih berlaku dan punya link pembayaran, atau nil.
 // Tagihan dari gateway lain tidak dipakai ulang: setelah PAYMENT_GATEWAY diganti, tagihan baru dibuat lewat gateway aktif.
-func (s *Service) reusablePending(ctx context.Context, invID, kind string, pkg domain.Package, promo string, now time.Time) (*domain.Order, error) {
+func (s *Service) reusablePending(ctx context.Context, invID, kind string, pkg domain.Package, promo, gateway string, now time.Time) (*domain.Order, error) {
 	list, err := s.Store.ListOrdersByInvitation(ctx, invID)
 	if err != nil {
 		return nil, err
@@ -115,7 +151,7 @@ func (s *Service) reusablePending(ctx context.Context, invID, kind string, pkg d
 	for i := range list {
 		o := list[i]
 		if o.Status == domain.OrderPending && o.Kind == kind && o.Package == pkg && o.PaymentURL != "" &&
-			o.PromoCode == strings.ToUpper(promo) && o.ExpiresAt.After(now) && orderGateway(&o) == s.ActiveGateway() {
+			o.PromoCode == strings.ToUpper(promo) && o.ExpiresAt.After(now) && rawGateway(&o) == gateway {
 			return &o, nil
 		}
 	}
@@ -235,8 +271,12 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		}
 	}
 
-	// Pakai ulang tagihan yang masih berlaku untuk paket, jenis, dan promo yang sama, supaya tidak ada tagihan menggantung.
-	if reuse, err := s.reusablePending(ctx, inv.ID, kind, pkg, in.PromoCode, now); err != nil {
+	if in.International && !s.CardIntlAvailable() {
+		return nil, ErrCardIntlUnavailable
+	}
+	gateway := s.checkoutGateway(in.International)
+	// Pakai ulang tagihan yang masih berlaku untuk paket, jenis, promo, dan cara bayar yang sama, supaya tidak ada tagihan menggantung.
+	if reuse, err := s.reusablePending(ctx, inv.ID, kind, pkg, in.PromoCode, gateway, now); err != nil {
 		return nil, err
 	} else if reuse != nil {
 		return reuse, nil
@@ -256,7 +296,7 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		Discount:     discount,
 		PromoCode:    strings.ToUpper(in.PromoCode),
 		Status:       domain.OrderPending,
-		Gateway:      s.ActiveGateway(),
+		Gateway:      gateway,
 		ExpiresAt:    now.Add(domain.OrderTTL),
 	}
 	if err := s.Store.CreateOrder(ctx, o); err != nil {
@@ -293,9 +333,10 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 	case GatewayTripay:
 		req.NotifyURL = s.APIURL + "/api/v1/webhooks/tripay"
 		res, err = s.Tripay.Create(ctx, req)
-	case GatewayMidtrans:
+	case GatewayMidtrans, GatewayMidtransCard:
 		// URL notifikasi juga dikirim per transaksi (header X-Override-Notification).
 		req.NotifyURL = s.APIURL + "/api/v1/webhooks/midtrans"
+		req.CardOnly = o.Gateway == GatewayMidtransCard
 		res, err = s.Midtrans.CreateSnap(ctx, req)
 	default:
 		res, err = s.Gateway.CreateRedirect(ctx, req)

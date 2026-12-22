@@ -30,7 +30,7 @@ type Config struct {
 	IPaymuMode        string // fake | sandbox | production
 	IPaymuVA          string
 	IPaymuAPIKey      string
-	PaymentGateway    string // ipaymu | midtrans | tripay: gateway untuk tagihan baru
+	PaymentGateway    string // "" (otomatis: tripay > midtrans > ipaymu menurut kunci yang ada) | ipaymu | midtrans | tripay
 	MidtransMode      string // fake | sandbox | production
 	MidtransServerKey string
 	TripayMode        string // fake | sandbox | production
@@ -147,7 +147,7 @@ func Load() Config {
 		IPaymuMode:        get("IPAYMU_MODE", "fake"),
 		IPaymuVA:          get("IPAYMU_VA", ""),
 		IPaymuAPIKey:      get("IPAYMU_API_KEY", ""),
-		PaymentGateway:    strings.ToLower(strings.TrimSpace(get("PAYMENT_GATEWAY", "ipaymu"))),
+		PaymentGateway:    strings.ToLower(strings.TrimSpace(get("PAYMENT_GATEWAY", ""))),
 		MidtransMode:      get("MIDTRANS_MODE", "fake"),
 		MidtransServerKey: strings.TrimSpace(get("MIDTRANS_SERVER_KEY", "")),
 		TripayMode:        get("TRIPAY_MODE", "fake"),

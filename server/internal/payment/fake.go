@@ -107,6 +107,7 @@ type FakeMidtrans struct {
 	trx        map[string]*MidtransStatus // by order_id
 	created    map[string]bool            // order_id yang sudah dibuat Snap-nya (sebelum dipilih metode bayar)
 	amount     map[string]int
+	cardOnly   map[string]bool
 	seq        int
 	// AmountOverride: nominal yang dilaporkan GET Status, untuk mensimulasikan nominal tidak cocok.
 	AmountOverride map[string]int
@@ -115,7 +116,7 @@ type FakeMidtrans struct {
 }
 
 func NewFakeMidtrans(baseURL string) *FakeMidtrans {
-	return &FakeMidtrans{BaseURL: baseURL, trx: map[string]*MidtransStatus{}, created: map[string]bool{}, amount: map[string]int{}, AmountOverride: map[string]int{}}
+	return &FakeMidtrans{BaseURL: baseURL, trx: map[string]*MidtransStatus{}, created: map[string]bool{}, amount: map[string]int{}, cardOnly: map[string]bool{}, AmountOverride: map[string]int{}}
 }
 
 func (f *FakeMidtrans) CreateSnap(_ context.Context, r RedirectRequest) (*RedirectResult, error) {
@@ -130,7 +131,15 @@ func (f *FakeMidtrans) CreateSnap(_ context.Context, r RedirectRequest) (*Redire
 	f.seq++
 	f.created[r.ReferenceID] = true
 	f.amount[r.ReferenceID] = r.Amount
+	f.cardOnly[r.ReferenceID] = r.CardOnly
 	return &RedirectResult{SessionID: fmt.Sprintf("snap-token-%d", f.seq), URL: f.BaseURL + "/dev/midtrans/" + r.ReferenceID}, nil
+}
+
+// CardOnly: apakah transaksi dibuat khusus kartu (pembeli luar negeri).
+func (f *FakeMidtrans) CardOnly(orderID string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.cardOnly[orderID]
 }
 
 func (f *FakeMidtrans) Status(_ context.Context, orderID string) (*MidtransStatus, error) {

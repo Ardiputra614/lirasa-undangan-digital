@@ -161,7 +161,9 @@ func (a *App) packages(w http.ResponseWriter, r *http.Request) {
 		list = append(list, domain.Packages[p])
 	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	writeJSON(w, 200, map[string]any{"packages": list, "extend_price": domain.ExtendPrice})
+	// payment: gateway bawaan dan apakah pilihan "bayar dari luar negeri" (kartu internasional) tersedia.
+	writeJSON(w, 200, map[string]any{"packages": list, "extend_price": domain.ExtendPrice,
+		"payment": map[string]any{"gateway": a.Pay.ActiveGateway(), "card_intl": a.Pay.CardIntlAvailable()}})
 }
 
 func (a *App) themes(w http.ResponseWriter, r *http.Request) {
@@ -810,6 +812,8 @@ func (a *App) createOrder(w http.ResponseWriter, r *http.Request) {
 		Package      domain.Package `json:"package"`
 		Promo        string         `json:"promo"`
 		Kind         string         `json:"kind"`
+		// International: bayar dari luar negeri dengan kartu kredit/debit internasional (lewat Midtrans).
+		International bool `json:"international"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "format tidak valid")
@@ -825,7 +829,7 @@ func (a *App) createOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	o, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: u.ID, Package: in.Package, PromoCode: in.Promo, Kind: in.Kind,
+	o, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: u.ID, Package: in.Package, PromoCode: in.Promo, Kind: in.Kind, International: in.International,
 		BuyerName: firstNonEmpty(u.Name, coupleName(inv.Content)), BuyerEmail: u.Email, BuyerPhone: u.Phone})
 	if err != nil {
 		a.fail(w, err)
@@ -859,7 +863,9 @@ func (a *App) upgradeOrder(w http.ResponseWriter, r *http.Request) {
 	if inv == nil {
 		return
 	}
-	no, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: currentUser(r).ID, Package: in.Package, PromoCode: in.Promo})
+	// Upgrade dari tagihan kartu internasional tetap lewat kartu internasional.
+	no, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: currentUser(r).ID, Package: in.Package, PromoCode: in.Promo,
+		International: o.Gateway == payment.GatewayMidtransCard})
 	if err != nil {
 		a.fail(w, err)
 		return
