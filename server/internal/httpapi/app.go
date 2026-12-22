@@ -35,10 +35,12 @@ type App struct {
 	Inv      *invitation.Service
 	Pay      *payment.Service
 	Fake     *payment.Fake // hanya saat IPAYMU_MODE=fake
-	Cloud    *media.Cloudinary
-	Purger   payment.Purger
-	Now      func() time.Time
-	Started  time.Time
+	// FakeMidtrans hanya ada saat MIDTRANS_MODE=fake (dev).
+	FakeMidtrans *payment.FakeMidtrans
+	Cloud        *media.Cloudinary
+	Purger       payment.Purger
+	Now          func() time.Time
+	Started      time.Time
 	// Files: frontend hasil build (embed di binary, atau folder disk saat dev). Lihat ResolveFiles.
 	Files Files
 }

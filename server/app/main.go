@@ -82,6 +82,10 @@ func Run() {
 		os.Exit(1)
 	}
 
+	if cfg.PaymentGateway != payment.GatewayIPaymu && cfg.PaymentGateway != payment.GatewayMidtrans {
+		log.Error("PAYMENT_GATEWAY harus ipaymu atau midtrans", "nilai", cfg.PaymentGateway)
+		os.Exit(1)
+	}
 	var gw payment.Gateway
 	var fake *payment.Fake
 	switch cfg.IPaymuMode {
@@ -89,11 +93,41 @@ func Run() {
 		gw = payment.NewIPaymu(cfg.IPaymuVA, cfg.IPaymuAPIKey, cfg.IPaymuMode == "sandbox")
 	default:
 		if !cfg.Dev() {
-			log.Error("IPAYMU_MODE=fake dilarang di produksi")
+			if cfg.PaymentGateway != payment.GatewayMidtrans {
+				log.Error("IPAYMU_MODE=fake dilarang di produksi")
+				os.Exit(1)
+			}
+			// Midtrans aktif dan iPaymu belum dikonfigurasi: klien iPaymu tetap ada untuk order iPaymu lama
+			// (bila ada), tetapi panggilannya akan gagal sampai IPAYMU_MODE/IPAYMU_VA/IPAYMU_API_KEY diisi.
+			log.Warn("iPaymu belum dikonfigurasi; tagihan baru memakai Midtrans")
+			gw = payment.NewIPaymu(cfg.IPaymuVA, cfg.IPaymuAPIKey, false)
+		} else {
+			fake = payment.NewFake(cfg.PublicURL)
+			gw = fake
+		}
+	}
+
+	var mt payment.Midtrans
+	var fakeMT *payment.FakeMidtrans
+	switch cfg.MidtransMode {
+	case "sandbox", "production":
+		if cfg.MidtransServerKey == "" {
+			if cfg.PaymentGateway == payment.GatewayMidtrans {
+				log.Error("MIDTRANS_SERVER_KEY wajib diisi bila PAYMENT_GATEWAY=midtrans")
+				os.Exit(1)
+			}
+			log.Warn("MIDTRANS_SERVER_KEY kosong, Midtrans tidak dipakai")
+		} else {
+			mt = payment.NewMidtrans(cfg.MidtransServerKey, cfg.MidtransMode == "production")
+		}
+	default:
+		if cfg.Dev() {
+			fakeMT = payment.NewFakeMidtrans(cfg.PublicURL)
+			mt = fakeMT
+		} else if cfg.PaymentGateway == payment.GatewayMidtrans {
+			log.Error("MIDTRANS_MODE=fake dilarang di produksi; isi MIDTRANS_MODE=sandbox atau production")
 			os.Exit(1)
 		}
-		fake = payment.NewFake(cfg.PublicURL)
-		gw = fake
 	}
 
 	httpc := &http.Client{Timeout: 10 * time.Second}
@@ -110,14 +144,14 @@ func Run() {
 	}
 
 	invSvc := &invitation.Service{Store: st, Limiter: limiter, Captcha: &httpapi.Turnstile{Secret: cfg.TurnstileSecret, HTTP: httpc}, PhoneKey: phoneKey, Now: time.Now}
-	paySvc := &payment.Service{Store: st, Gateway: gw, Notify: httpapi.LogNotifier{Log: log}, Purge: purger, Media: cloud,
+	paySvc := &payment.Service{Store: st, Gateway: gw, Midtrans: mt, Active: cfg.PaymentGateway, Notify: httpapi.LogNotifier{Log: log}, Purge: purger, Media: cloud,
 		PublicURL: cfg.PublicURL, APIURL: cfg.APIURL, Now: time.Now, Log: log}
 
 	app := &httpapi.App{
 		Cfg: cfg, Log: log, Store: st, Limiter: limiter,
 		Codes:    &auth.EmailCode{KV: kv, Mailer: mailer, Secret: []byte(cfg.SessionSecret)},
 		Sessions: &auth.Sessions{Secret: []byte(cfg.SessionSecret), Secure: !cfg.Dev(), CookieDomain: cfg.CookieDomain, Now: time.Now},
-		Inv:      invSvc, Pay: paySvc, Fake: fake, Cloud: cloud, Purger: purger, Now: time.Now, Started: time.Now(),
+		Inv:      invSvc, Pay: paySvc, Fake: fake, FakeMidtrans: fakeMT, Cloud: cloud, Purger: purger, Now: time.Now, Started: time.Now(),
 		Files: httpapi.ResolveFiles(cfg),
 	}
 	log.Info("frontend", "web", app.Files.Source["web"], "app", app.Files.Source["app"], "invite", app.Files.Source["invite"])
@@ -147,7 +181,7 @@ func Run() {
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
-		log.Info("Lirasa API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode, "revisi", buildRevision())
+		log.Info("Lirasa API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode, "midtrans", cfg.MidtransMode, "gateway", paySvc.ActiveGateway(), "revisi", buildRevision())
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Error("server", "err", err)
 			os.Exit(1)

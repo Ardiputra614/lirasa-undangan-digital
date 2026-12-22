@@ -87,6 +87,7 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/orders/{ref}/cancel", a.requireUser(a.cancelOrder))
 	m.HandleFunc("POST /api/v1/promo/check", a.withUser(a.checkPromo))
 	m.HandleFunc("POST /api/v1/webhooks/ipaymu", a.ipaymuWebhook)
+	m.HandleFunc("POST /api/v1/webhooks/midtrans", a.midtransWebhook)
 
 	// Admin (PRD 5.1)
 	m.HandleFunc("GET /api/v1/admin/stats", a.requireAdmin(a.adminStats))
@@ -119,6 +120,11 @@ func (a *App) routes(m *http.ServeMux) {
 	if a.Fake != nil {
 		m.HandleFunc("GET /dev/ipaymu/{id}", a.fakePayPage)
 		m.HandleFunc("POST /dev/ipaymu/{id}", a.fakePay)
+	}
+	// Simulator Midtrans (dev)
+	if a.FakeMidtrans != nil {
+		m.HandleFunc("GET /dev/midtrans/{ref}", a.fakeMidtransPage)
+		m.HandleFunc("POST /dev/midtrans/{ref}", a.fakeMidtransPay)
 	}
 
 	// Frontend
@@ -855,7 +861,7 @@ func (a *App) upgradeOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, map[string]any{"order": no})
 }
 
-// getOrder dipakai halaman sukses (auto-refresh). Bila masih pending, sekalian cek ulang ke iPaymu.
+// getOrder dipakai halaman sukses (auto-refresh). Bila masih pending, sekalian cek ulang ke gateway order itu.
 func (a *App) getOrder(w http.ResponseWriter, r *http.Request) {
 	o, err := a.Store.GetOrderByRef(r.Context(), r.PathValue("ref"))
 	if err != nil {
@@ -872,7 +878,7 @@ func (a *App) getOrder(w http.ResponseWriter, r *http.Request) {
 			if v, err := a.Pay.Verify(r.Context(), o.ReferenceID, ""); err == nil {
 				o = v
 			} else if !errors.Is(err, payment.ErrNotPaid) && !errors.Is(err, payment.ErrOrderClosed) {
-				a.Log.Warn("cek status order ke iPaymu gagal", "ref", o.ReferenceID, "err", err)
+				a.Log.Warn("cek status order ke gateway gagal", "gateway", o.Gateway, "ref", o.ReferenceID, "err", err)
 			}
 		}
 	}
@@ -903,6 +909,40 @@ func (a *App) ipaymuWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"success": true})
+}
+
+// midtransWebhook: signature_key diperiksa dengan server key, lalu status selalu dicek ulang lewat GET Status
+// Midtrans sebelum order ditandai lunas. Midtrans mengulang notifikasi bila jawaban bukan 2xx.
+func (a *App) midtransWebhook(w http.ResponseWriter, r *http.Request) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	if err != nil {
+		writeErr(w, 400, "body tidak terbaca")
+		return
+	}
+	n, err := a.Pay.HandleMidtransNotification(r.Context(), raw)
+	ref := ""
+	if n != nil {
+		ref = n.OrderID
+	}
+	switch {
+	case err == nil:
+		writeJSON(w, 200, map[string]bool{"success": true})
+	case errors.Is(err, payment.ErrBadCallback):
+		a.Log.Warn("notifikasi Midtrans tidak lengkap", "raw", string(raw))
+		writeErr(w, 400, "notifikasi tidak lengkap")
+	case errors.Is(err, payment.ErrBadSignature):
+		a.Log.Warn("notifikasi Midtrans dengan signature salah", "ref", ref)
+		writeErr(w, 401, "signature tidak cocok")
+	case errors.Is(err, store.ErrNotFound):
+		// Order tidak dikenal, misalnya tombol tes notifikasi di dashboard Midtrans. Dijawab 200 agar tidak diulang.
+		a.Log.Info("notifikasi Midtrans untuk order yang tidak ada", "ref", ref)
+		writeJSON(w, 200, map[string]bool{"success": true})
+	case errors.Is(err, payment.ErrGateway) && a.Pay.Midtrans == nil:
+		writeErr(w, 404, "Midtrans tidak aktif")
+	default:
+		a.Log.Error("notifikasi Midtrans", "ref", ref, "err", err)
+		writeErr(w, 503, "gagal memproses, Midtrans akan mengulang")
+	}
 }
 
 // ---------- Admin ----------

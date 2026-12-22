@@ -91,3 +91,90 @@ func (f *Fake) SetStatus(id string, status int) {
 		}
 	}
 }
+
+// FakeServerKey adalah server key FakeMidtrans, dipakai simulator dan tes untuk membuat signature notifikasi.
+const FakeServerKey = "fake-midtrans-server-key"
+
+// FakeMidtrans meniru Midtrans untuk dev lokal (MIDTRANS_MODE=fake) dan test.
+// Halaman simulasi /dev/midtrans/{order_id} mengubah status lalu mengirim notifikasi ke webhook.
+type FakeMidtrans struct {
+	mu         sync.Mutex
+	BaseURL    string
+	FailCreate error
+	trx        map[string]*MidtransStatus // by order_id
+	created    map[string]bool            // order_id yang sudah dibuat Snap-nya (sebelum dipilih metode bayar)
+	amount     map[string]int
+	seq        int
+	// AmountOverride: nominal yang dilaporkan GET Status, untuk mensimulasikan nominal tidak cocok.
+	AmountOverride map[string]int
+	// StatusErr: paksa GET Status gagal (mensimulasikan Midtrans tidak bisa dihubungi).
+	StatusErr error
+}
+
+func NewFakeMidtrans(baseURL string) *FakeMidtrans {
+	return &FakeMidtrans{BaseURL: baseURL, trx: map[string]*MidtransStatus{}, created: map[string]bool{}, amount: map[string]int{}, AmountOverride: map[string]int{}}
+}
+
+func (f *FakeMidtrans) CreateSnap(_ context.Context, r RedirectRequest) (*RedirectResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.FailCreate != nil {
+		return nil, f.FailCreate
+	}
+	if f.created[r.ReferenceID] {
+		return nil, errors.New("order_id sudah digunakan")
+	}
+	f.seq++
+	f.created[r.ReferenceID] = true
+	f.amount[r.ReferenceID] = r.Amount
+	return &RedirectResult{SessionID: fmt.Sprintf("snap-token-%d", f.seq), URL: f.BaseURL + "/dev/midtrans/" + r.ReferenceID}, nil
+}
+
+func (f *FakeMidtrans) Status(_ context.Context, orderID string) (*MidtransStatus, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.StatusErr != nil {
+		return nil, f.StatusErr
+	}
+	t, ok := f.trx[orderID]
+	if !ok {
+		return nil, ErrMidtransNotFound
+	}
+	c := *t
+	if a, ok := f.AmountOverride[orderID]; ok {
+		c.GrossAmount = a
+	}
+	return &c, nil
+}
+
+func (f *FakeMidtrans) ValidSignature(orderID, statusCode, grossAmount, signature string) bool {
+	return signatureEqual(MidtransSignature(orderID, statusCode, grossAmount, FakeServerKey), signature)
+}
+
+// Created: order_id pernah dibuat lewat CreateSnap (untuk halaman simulator).
+func (f *FakeMidtrans) Created(orderID string) (amount int, ok bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.amount[orderID], f.created[orderID]
+}
+
+// SetStatus mensimulasikan pelanggan membayar (settlement) atau tagihan kedaluwarsa (expire), lalu
+// mengembalikan notifikasi bertanda tangan seperti yang dikirim Midtrans.
+func (f *FakeMidtrans) SetStatus(orderID, txStatus, fraud string) *MidtransNotification {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t, ok := f.trx[orderID]
+	if !ok {
+		f.seq++
+		t = &MidtransStatus{OrderID: orderID, TransactionID: fmt.Sprintf("mt-trx-%d", f.seq), PaymentType: "qris", GrossAmount: f.amount[orderID]}
+		f.trx[orderID] = t
+	}
+	t.TransactionStatus, t.FraudStatus = txStatus, fraud
+	t.StatusCode = map[bool]string{true: "200", false: "201"}[txStatus == "settlement" || txStatus == "capture"]
+	if txStatus == "expire" || txStatus == "cancel" || txStatus == "deny" {
+		t.StatusCode = "202"
+	}
+	gross := fmt.Sprintf("%d.00", t.GrossAmount)
+	return &MidtransNotification{OrderID: orderID, StatusCode: t.StatusCode, GrossAmount: gross, TransactionID: t.TransactionID,
+		TransactionStatus: txStatus, FraudStatus: fraud, SignatureKey: MidtransSignature(orderID, t.StatusCode, gross, FakeServerKey)}
+}

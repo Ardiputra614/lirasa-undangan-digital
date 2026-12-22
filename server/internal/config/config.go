@@ -30,6 +30,9 @@ type Config struct {
 	IPaymuMode        string // fake | sandbox | production
 	IPaymuVA          string
 	IPaymuAPIKey      string
+	PaymentGateway    string // ipaymu | midtrans: gateway untuk tagihan baru
+	MidtransMode      string // fake | sandbox | production
+	MidtransServerKey string
 	CloudName         string
 	CloudAPIKey       string
 	CloudSecret       string
@@ -139,6 +142,9 @@ func Load() Config {
 		IPaymuMode:        get("IPAYMU_MODE", "fake"),
 		IPaymuVA:          get("IPAYMU_VA", ""),
 		IPaymuAPIKey:      get("IPAYMU_API_KEY", ""),
+		PaymentGateway:    strings.ToLower(strings.TrimSpace(get("PAYMENT_GATEWAY", "ipaymu"))),
+		MidtransMode:      get("MIDTRANS_MODE", "fake"),
+		MidtransServerKey: strings.TrimSpace(get("MIDTRANS_SERVER_KEY", "")),
 		CloudName:         get("CLOUDINARY_CLOUD_NAME", "demo"),
 		CloudAPIKey:       get("CLOUDINARY_API_KEY", ""),
 		CloudSecret:       get("CLOUDINARY_API_SECRET", ""),

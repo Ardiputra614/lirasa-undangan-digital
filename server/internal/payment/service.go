@@ -34,7 +34,9 @@ type MediaDeleter interface {
 
 type Service struct {
 	Store     store.Store
-	Gateway   Gateway
+	Gateway   Gateway  // iPaymu: dipakai saat Active = "ipaymu", dan selalu untuk menyelesaikan order iPaymu lama
+	Midtrans  Midtrans // nil bila Midtrans tidak dikonfigurasi
+	Active    string   // gateway untuk tagihan baru: "ipaymu" (default) | "midtrans" (PAYMENT_GATEWAY)
 	Notify    Notifier
 	Purge     Purger
 	Media     MediaDeleter
@@ -57,6 +59,22 @@ var (
 	ErrArchived       = errors.New("undangan sudah diarsipkan dan tidak bisa dibayar; buat undangan baru")
 	ErrPaidButClosed  = errors.New("pembayaran diterima, tetapi undangan tidak bisa diaktifkan; tim akan menghubungi Anda untuk refund")
 )
+
+// ActiveGateway: gateway yang dipakai untuk tagihan baru.
+func (s *Service) ActiveGateway() string {
+	if s.Active == GatewayMidtrans && s.Midtrans != nil {
+		return GatewayMidtrans
+	}
+	return GatewayIPaymu
+}
+
+// orderGateway: gateway yang membuat tagihan order ini. Order lama tanpa nilai = iPaymu.
+func orderGateway(o *domain.Order) string {
+	if o.Gateway == GatewayMidtrans {
+		return GatewayMidtrans
+	}
+	return GatewayIPaymu
+}
 
 func (s *Service) lock(ref string) func() {
 	m, _ := s.locks.LoadOrStore(ref, &sync.Mutex{})
@@ -83,6 +101,7 @@ type CheckoutInput struct {
 }
 
 // reusablePending mengembalikan tagihan pending yang masih berlaku dan punya link pembayaran, atau nil.
+// Tagihan dari gateway lain tidak dipakai ulang: setelah PAYMENT_GATEWAY diganti, tagihan baru dibuat lewat gateway aktif.
 func (s *Service) reusablePending(ctx context.Context, invID, kind string, pkg domain.Package, promo string, now time.Time) (*domain.Order, error) {
 	list, err := s.Store.ListOrdersByInvitation(ctx, invID)
 	if err != nil {
@@ -91,7 +110,7 @@ func (s *Service) reusablePending(ctx context.Context, invID, kind string, pkg d
 	for i := range list {
 		o := list[i]
 		if o.Status == domain.OrderPending && o.Kind == kind && o.Package == pkg && o.PaymentURL != "" &&
-			o.PromoCode == strings.ToUpper(promo) && o.ExpiresAt.After(now) {
+			o.PromoCode == strings.ToUpper(promo) && o.ExpiresAt.After(now) && orderGateway(&o) == s.ActiveGateway() {
 			return &o, nil
 		}
 	}
@@ -181,7 +200,7 @@ func (s *Service) PromoPreview(ctx context.Context, invitationID, userID string,
 	return price, discount, err
 }
 
-// Checkout membuat order dengan harga terkunci lalu meminta URL pembayaran ke iPaymu.
+// Checkout membuat order dengan harga terkunci lalu meminta URL pembayaran ke gateway aktif (iPaymu atau Midtrans).
 func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order, error) {
 	now := s.Now()
 	inv, err := s.Store.GetInvitation(ctx, in.InvitationID)
@@ -232,6 +251,7 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		Discount:     discount,
 		PromoCode:    strings.ToUpper(in.PromoCode),
 		Status:       domain.OrderPending,
+		Gateway:      s.ActiveGateway(),
 		ExpiresAt:    now.Add(domain.OrderTTL),
 	}
 	if err := s.Store.CreateOrder(ctx, o); err != nil {
@@ -251,7 +271,7 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 	if payable == 0 { // promo 100%: tidak perlu gateway, tapi tetap lewat jalur markPaid yang sama
 		return s.markPaid(ctx, o.ReferenceID, "FREE-"+o.ReferenceID, now)
 	}
-	res, err := s.Gateway.CreateRedirect(ctx, RedirectRequest{
+	req := RedirectRequest{
 		ReferenceID:  o.ReferenceID,
 		Product:      fmt.Sprintf("Lirasa %s (%s)", domain.Packages[o.Package].Name, kind),
 		Amount:       payable,
@@ -262,10 +282,17 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 		CancelURL:    fmt.Sprintf("%s/app/bayar/%s?batal=1", s.PublicURL, o.ReferenceID),
 		NotifyURL:    s.APIURL + "/api/v1/webhooks/ipaymu",
 		ExpiredHours: 24,
-	})
+	}
+	var res *RedirectResult
+	if o.Gateway == GatewayMidtrans {
+		// URL notifikasi Midtrans diatur di dashboard Midtrans (Settings > Payment > Notification URL).
+		res, err = s.Midtrans.CreateSnap(ctx, req)
+	} else {
+		res, err = s.Gateway.CreateRedirect(ctx, req)
+	}
 	if err != nil {
 		// Detail asli hanya di log server; pelanggan melihat pesan umum. Order dibatalkan agar tidak menggantung.
-		s.Log.Error("iPaymu gagal membuat tagihan", "ref", o.ReferenceID, "err", err)
+		s.Log.Error("gateway gagal membuat tagihan", "gateway", o.Gateway, "ref", o.ReferenceID, "err", err)
 		_, _ = s.expireOrder(ctx, o)
 		return nil, ErrGateway
 	}
@@ -278,19 +305,42 @@ func (s *Service) Checkout(ctx context.Context, in CheckoutInput) (*domain.Order
 // HandleCallback dipanggil dari POST /webhooks/ipaymu. Isi callback disimpan apa adanya
 // ke payment_events, lalu status SELALU dicek ulang ke iPaymu sebelum order ditandai paid.
 func (s *Service) HandleCallback(ctx context.Context, cb *Callback, raw []byte) error {
-	key := "ipaymu:" + cb.TrxID + ":" + cb.StatusCode
+	return s.processEvent(ctx, GatewayIPaymu, "ipaymu:"+cb.TrxID+":"+cb.StatusCode, cb.ReferenceID, cb.TrxID, raw)
+}
+
+// HandleMidtransNotification dipanggil dari POST /webhooks/midtrans. Signature notifikasi diperiksa
+// (SHA512 dengan server key), isi disimpan ke payment_events, lalu status SELALU dicek ulang lewat
+// GET Status Midtrans sebelum order ditandai paid. Isi notifikasi tidak pernah dipakai sebagai bukti lunas.
+func (s *Service) HandleMidtransNotification(ctx context.Context, raw []byte) (*MidtransNotification, error) {
+	if s.Midtrans == nil {
+		return nil, ErrGateway
+	}
+	n, err := ParseMidtransNotification(raw)
+	if err != nil {
+		return n, err
+	}
+	if !s.Midtrans.ValidSignature(n.OrderID, n.StatusCode, n.GrossAmount, n.SignatureKey) {
+		return n, ErrBadSignature
+	}
+	key := "midtrans:" + n.TransactionID + ":" + n.TransactionStatus + ":" + n.FraudStatus
+	return n, s.processEvent(ctx, GatewayMidtrans, key, n.OrderID, "", raw)
+}
+
+// processEvent: alur bersama callback iPaymu dan notifikasi Midtrans. Idempoten lewat idempotency key;
+// kiriman ulang untuk order yang masih pending tetap diproses (percobaan sebelumnya bisa gagal di tengah).
+func (s *Service) processEvent(ctx context.Context, gw, key, ref, trxID string, raw []byte) error {
 	inserted, err := s.Store.InsertPaymentEvent(ctx, &domain.PaymentEvent{
-		OrderRef: cb.ReferenceID, IdempotencyKey: key, Payload: json.RawMessage(safeJSON(raw)),
+		OrderRef: ref, IdempotencyKey: key, Payload: json.RawMessage(safeJSON(raw)),
 	})
 	if err != nil {
 		return err
 	}
 	retry := !inserted
 	if retry {
-		// Callback yang sama pernah tercatat. Abaikan hanya bila order-nya sudah tidak pending (sudah diproses).
-		// Bila percobaan sebelumnya gagal (cek ke iPaymu error, server restart, panic), order masih pending
-		// dan kiriman ulang dari iPaymu harus diproses lagi; kalau tidak, order itu tidak pernah lunas.
-		o, err := s.Store.GetOrderByRef(ctx, cb.ReferenceID)
+		// Event yang sama pernah tercatat. Abaikan hanya bila order-nya sudah tidak pending (sudah diproses).
+		// Bila percobaan sebelumnya gagal (cek ke gateway error, server restart, panic), order masih pending
+		// dan kiriman ulang harus diproses lagi; kalau tidak, order itu tidak pernah lunas.
+		o, err := s.Store.GetOrderByRef(ctx, ref)
 		if errors.Is(err, store.ErrNotFound) || (err == nil && o.Status != domain.OrderPending) {
 			s.Log.Info("callback duplikat diabaikan", "key", key)
 			return nil
@@ -298,18 +348,18 @@ func (s *Service) HandleCallback(ctx context.Context, cb *Callback, raw []byte) 
 		if err != nil {
 			return err
 		}
-		s.Log.Info("callback ulang untuk order yang masih pending, dicek ulang ke iPaymu", "key", key)
+		s.Log.Info("callback ulang untuk order yang masih pending, dicek ulang ke gateway", "key", key)
 	}
-	_, err = s.Verify(ctx, cb.ReferenceID, cb.TrxID)
+	_, err = s.Verify(ctx, ref, trxID)
 	switch {
 	case err == nil:
-		s.Log.Info("callback iPaymu: order lunas", "key", key, "ref", cb.ReferenceID)
+		s.Log.Info("callback pembayaran: order lunas", "gateway", gw, "key", key, "ref", ref)
 	case errors.Is(err, ErrNotPaid):
-		// Isi callback bilang berhasil, tetapi cek transaksi ke iPaymu belum lunas (misalnya tes notif dari dashboard).
-		s.Log.Info("callback iPaymu: transaksi belum lunas menurut cek ke iPaymu", "key", key, "ref", cb.ReferenceID, "callback_status", cb.StatusCode, "err", err)
+		// Isi callback bilang berhasil, tetapi cek ulang ke gateway belum lunas (misalnya tes notif dari dashboard).
+		s.Log.Info("callback pembayaran: transaksi belum lunas menurut cek ke gateway", "gateway", gw, "key", key, "ref", ref, "err", err)
 	case errors.Is(err, ErrOrderClosed):
 	default:
-		s.Log.Warn("callback iPaymu belum bisa menandai lunas", "key", key, "ref", cb.ReferenceID, "err", err)
+		s.Log.Warn("callback pembayaran belum bisa menandai lunas", "gateway", gw, "key", key, "ref", ref, "err", err)
 	}
 	// Callback ulang yang kalah cepat dari proses lain (order sudah lunas) tidak menimpa catatan "ok".
 	if !(retry && errors.Is(err, ErrOrderClosed)) {
@@ -320,28 +370,43 @@ func (s *Service) HandleCallback(ctx context.Context, cb *Callback, raw []byte) 
 		_ = s.Store.UpdatePaymentEvent(ctx, key, err == nil, note)
 	}
 	if errors.Is(err, ErrOrderClosed) || errors.Is(err, store.ErrNotFound) {
-		s.flagLatePayment(ctx, cb)
+		s.flagLatePayment(ctx, gw, ref, trxID)
 	}
 	if errors.Is(err, ErrNotPaid) || errors.Is(err, ErrOrderClosed) {
-		return nil // bukan error untuk iPaymu; cukup tercatat
+		return nil // bukan error untuk gateway; cukup tercatat
 	}
 	return err
 }
 
 // flagLatePayment: callback datang untuk order yang sudah tidak pending (kedaluwarsa, dibatalkan, atau sudah dihapus).
-// Bila iPaymu memastikan transaksi itu lunas, uangnya sudah diterima: catat ke antrean refund. Isi callback tidak dipercaya;
-// kelunasan dicek ulang lewat API cek transaksi.
-func (s *Service) flagLatePayment(ctx context.Context, cb *Callback) {
-	if o, err := s.Store.GetOrderByRef(ctx, cb.ReferenceID); err == nil && (o.Status == domain.OrderPaid || o.Status == domain.OrderRefunded) {
+// Bila gateway memastikan transaksi itu lunas, uangnya sudah diterima: catat ke antrean refund. Isi callback tidak dipercaya;
+// kelunasan dicek ulang lewat API gateway.
+func (s *Service) flagLatePayment(ctx context.Context, gw, ref, trxID string) {
+	if o, err := s.Store.GetOrderByRef(ctx, ref); err == nil && (o.Status == domain.OrderPaid || o.Status == domain.OrderRefunded) {
 		return // callback susulan untuk order yang sudah beres
 	}
-	trx, err := s.Gateway.CheckTransaction(ctx, cb.TrxID)
-	if err != nil || !trx.IsPaid() || trx.ReferenceID != cb.ReferenceID {
-		return
+	var paidID string
+	var amount int
+	switch gw {
+	case GatewayMidtrans:
+		if s.Midtrans == nil {
+			return
+		}
+		st, err := s.Midtrans.Status(ctx, ref)
+		if err != nil || !st.IsPaid() || st.OrderID != ref {
+			return
+		}
+		paidID, amount = st.TransactionID, st.GrossAmount
+	default:
+		trx, err := s.Gateway.CheckTransaction(ctx, trxID)
+		if err != nil || !trx.IsPaid() || trx.ReferenceID != ref {
+			return
+		}
+		paidID, amount = trx.TransactionID, trx.Amount
 	}
-	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: "ipaymu", Action: "order.paid_invitation_closed", Target: cb.ReferenceID,
-		Diff: fmt.Sprintf(`{"reason":"order_closed_or_deleted","trx_id":%q,"amount":%d}`, trx.TransactionID, trx.Amount)})
-	s.Log.Error("pembayaran diterima untuk order yang sudah tidak aktif, perlu refund", "ref", cb.ReferenceID, "trx", trx.TransactionID)
+	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: gw, Action: "order.paid_invitation_closed", Target: ref,
+		Diff: fmt.Sprintf(`{"reason":"order_closed_or_deleted","trx_id":%q,"amount":%d}`, paidID, amount)})
+	s.Log.Error("pembayaran diterima untuk order yang sudah tidak aktif, perlu refund", "gateway", gw, "ref", ref, "trx", paidID)
 }
 
 func safeJSON(raw []byte) []byte {
@@ -352,7 +417,8 @@ func safeJSON(raw []byte) []byte {
 	return b
 }
 
-// Verify mengecek transaksi ke iPaymu dan mencocokkan reference_id + nominal sebelum mengubah status.
+// Verify mengecek transaksi ke gateway order ini (iPaymu atau Midtrans) dan mencocokkan reference_id + nominal
+// sebelum mengubah status. Order lama iPaymu tetap dicek ke iPaymu walau gateway aktif sudah Midtrans.
 func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order, error) {
 	unlock := s.lock(ref)
 	defer unlock()
@@ -363,6 +429,9 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 	}
 	if o.Status != domain.OrderPending {
 		return o, ErrOrderClosed
+	}
+	if orderGateway(o) == GatewayMidtrans {
+		return s.verifyMidtrans(ctx, o)
 	}
 	if trxID == "" {
 		// Yang tersimpan di GatewayRef setelah checkout adalah SessionID iPaymu, bukan ID transaksi.
@@ -403,6 +472,39 @@ func (s *Service) Verify(ctx context.Context, ref, trxID string) (*domain.Order,
 		paidAt = s.Now()
 	}
 	return s.markPaid(ctx, ref, trx.TransactionID, paidAt)
+}
+
+// verifyMidtrans: GET Status Midtrans adalah satu-satunya bukti lunas. order_id dan nominal harus sama persis
+// dengan tagihan (biaya Midtrans ditanggung merchant, jadi gross_amount = tagihan). Dipanggil dengan kunci order dipegang.
+func (s *Service) verifyMidtrans(ctx context.Context, o *domain.Order) (*domain.Order, error) {
+	if s.Midtrans == nil {
+		return nil, fmt.Errorf("%w: Midtrans belum dikonfigurasi untuk order %s", ErrGateway, o.ReferenceID)
+	}
+	st, err := s.Midtrans.Status(ctx, o.ReferenceID)
+	if errors.Is(err, ErrMidtransNotFound) {
+		return o, ErrNotPaid // pelanggan belum memilih metode bayar
+	}
+	if err != nil {
+		return nil, err
+	}
+	if st.OrderID != o.ReferenceID {
+		return nil, ErrRefMismatch
+	}
+	if st.IsClosed() {
+		return s.expireOrder(ctx, o)
+	}
+	if !st.IsPaid() {
+		return o, fmt.Errorf("%w: status Midtrans %s (fraud %s), trx %s", ErrNotPaid, st.TransactionStatus, st.FraudStatus, st.TransactionID)
+	}
+	if want := o.Amount - o.Discount; st.GrossAmount != want {
+		s.Log.Error("nominal Midtrans berbeda dari tagihan, tidak ditandai lunas", "ref", o.ReferenceID, "tagihan", want, "gross_amount", st.GrossAmount)
+		return nil, fmt.Errorf("%w: tagihan %d, Midtrans %d", ErrAmountMismatch, want, st.GrossAmount)
+	}
+	paidAt := st.SettledAt
+	if paidAt.IsZero() {
+		paidAt = s.Now()
+	}
+	return s.markPaid(ctx, o.ReferenceID, st.TransactionID, paidAt)
 }
 
 // ManualPay: superadmin menandai order lunas secara manual (mis. transfer bank). Memakai jalur markPaid yang sama,
@@ -470,14 +572,14 @@ func (s *Service) markPaid(ctx context.Context, ref, gatewayRef string, paidAt t
 		if errors.Is(err, domain.ErrInvalidTransition) {
 			// Order sudah tercatat lunas, tapi undangan tidak lagi boleh diaktifkan (misalnya sudah diarsipkan
 			// saat tagihan dibayar). Catat untuk tinjauan refund; jangan biarkan dana tanpa jejak.
-			_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: "ipaymu", Action: "order.paid_invitation_closed", Target: ref,
+			_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: orderGateway(o), Action: "order.paid_invitation_closed", Target: ref,
 				Diff: fmt.Sprintf(`{"package":%q,"amount":%d,"kind":%q}`, o.Package, o.Amount-o.Discount, o.Kind)})
 			s.Log.Error("pembayaran diterima tetapi undangan tidak bisa diaktifkan, perlu refund", "ref", ref, "invitation_id", o.InvitationID)
 			return o, ErrPaidButClosed
 		}
 		return nil, err
 	}
-	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: "ipaymu", Action: "order.paid", Target: ref,
+	_ = s.Store.AddAudit(ctx, domain.AuditLog{Actor: orderGateway(o), Action: "order.paid", Target: ref,
 		Diff: fmt.Sprintf(`{"package":%q,"amount":%d,"invitation_status":%q}`, o.Package, o.Amount-o.Discount, inv.Status)})
 	if s.Purge != nil {
 		s.Purge.PurgeSlug(ctx, inv.Slug)
@@ -510,7 +612,7 @@ func (s *Service) expireOrder(ctx context.Context, o *domain.Order) (*domain.Ord
 	return o, nil
 }
 
-// PollPending: cadangan bila callback terlambat. Cek setiap 30 detik sampai 30 menit (US-05).
+// PollPending: cadangan bila callback terlambat (iPaymu maupun Midtrans). Cek setiap 30 detik sampai 30 menit (US-05).
 func (s *Service) PollPending(ctx context.Context) {
 	orders, _ := s.Store.ListOrders(ctx, domain.OrderPending)
 	now := s.Now()

@@ -452,19 +452,27 @@ func (s *Postgres) RenameMedia(ctx context.Context, invitationID, from, to strin
 
 // ---------- Orders ----------
 
+// gatewayOrDefault: order tanpa gateway disimpan sebagai iPaymu (perilaku sebelum Midtrans ditambahkan).
+func gatewayOrDefault(g string) string {
+	if g == "" {
+		return "ipaymu"
+	}
+	return g
+}
+
 const orderCols = `o.id::text, o.reference_id, o.invitation_id::text, COALESCE(o.user_id::text,''), o.package::text, o.kind, o.amount, o.discount,
-  COALESCE(p.code,''), o.status::text, COALESCE(o.gateway_ref,''), COALESCE(o.payment_url,''), o.paid_at, o.expires_at, o.refunded_at, o.created_at`
+  COALESCE(p.code,''), o.status::text, COALESCE(o.gateway_ref,''), COALESCE(o.payment_url,''), o.paid_at, o.expires_at, o.refunded_at, o.created_at, o.gateway`
 
 func scanOrder(r pgx.Row) (*domain.Order, error) {
 	o := &domain.Order{}
 	return o, mapErr(r.Scan(&o.ID, &o.ReferenceID, &o.InvitationID, &o.UserID, &o.Package, &o.Kind, &o.Amount, &o.Discount, &o.PromoCode,
-		&o.Status, &o.GatewayRef, &o.PaymentURL, &o.PaidAt, &o.ExpiresAt, &o.RefundedAt, &o.CreatedAt))
+		&o.Status, &o.GatewayRef, &o.PaymentURL, &o.PaidAt, &o.ExpiresAt, &o.RefundedAt, &o.CreatedAt, &o.Gateway))
 }
 
 func (s *Postgres) CreateOrder(ctx context.Context, o *domain.Order) error {
-	return mapErr(s.P.QueryRow(ctx, `INSERT INTO orders (reference_id, invitation_id, user_id, package, kind, amount, discount, promo_id, status, gateway_ref, payment_url, paid_at, expires_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,(SELECT id FROM promo_codes WHERE upper(code)=upper($8)),$9,$10,$11,$12,$13) RETURNING id::text, created_at`,
-		o.ReferenceID, o.InvitationID, nullStr(o.UserID), o.Package, o.Kind, o.Amount, o.Discount, o.PromoCode, o.Status, nullStr(o.GatewayRef), nullStr(o.PaymentURL), o.PaidAt, o.ExpiresAt,
+	return mapErr(s.P.QueryRow(ctx, `INSERT INTO orders (reference_id, invitation_id, user_id, package, kind, amount, discount, promo_id, status, gateway_ref, payment_url, paid_at, expires_at, gateway)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,(SELECT id FROM promo_codes WHERE upper(code)=upper($8)),$9,$10,$11,$12,$13,$14) RETURNING id::text, created_at`,
+		o.ReferenceID, o.InvitationID, nullStr(o.UserID), o.Package, o.Kind, o.Amount, o.Discount, o.PromoCode, o.Status, nullStr(o.GatewayRef), nullStr(o.PaymentURL), o.PaidAt, o.ExpiresAt, gatewayOrDefault(o.Gateway),
 	).Scan(&o.ID, &o.CreatedAt))
 }
 
