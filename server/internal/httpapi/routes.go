@@ -87,6 +87,8 @@ func (a *App) routes(m *http.ServeMux) {
 	m.HandleFunc("POST /api/v1/orders/{ref}/cancel", a.requireUser(a.cancelOrder))
 	m.HandleFunc("POST /api/v1/promo/check", a.withUser(a.checkPromo))
 	m.HandleFunc("POST /api/v1/webhooks/ipaymu", a.ipaymuWebhook)
+	m.HandleFunc("POST /api/v1/webhooks/midtrans", a.midtransWebhook)
+	m.HandleFunc("POST /api/v1/webhooks/tripay", a.tripayWebhook)
 
 	// Admin (PRD 5.1)
 	m.HandleFunc("GET /api/v1/admin/stats", a.requireAdmin(a.adminStats))
@@ -120,6 +122,16 @@ func (a *App) routes(m *http.ServeMux) {
 		m.HandleFunc("GET /dev/ipaymu/{id}", a.fakePayPage)
 		m.HandleFunc("POST /dev/ipaymu/{id}", a.fakePay)
 	}
+	// Simulator Midtrans (dev)
+	if a.FakeMidtrans != nil {
+		m.HandleFunc("GET /dev/midtrans/{ref}", a.fakeMidtransPage)
+		m.HandleFunc("POST /dev/midtrans/{ref}", a.fakeMidtransPay)
+	}
+	// Simulator Tripay (dev)
+	if a.FakeTripay != nil {
+		m.HandleFunc("GET /dev/tripay/{ref}", a.fakeTripayPage)
+		m.HandleFunc("POST /dev/tripay/{ref}", a.fakeTripayPay)
+	}
 
 	// Frontend
 	m.Handle("GET /app/", a.spa(a.Files.App, "/app/"))
@@ -149,7 +161,9 @@ func (a *App) packages(w http.ResponseWriter, r *http.Request) {
 		list = append(list, domain.Packages[p])
 	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	writeJSON(w, 200, map[string]any{"packages": list, "extend_price": domain.ExtendPrice})
+	// payment: gateway bawaan dan apakah pilihan "bayar dari luar negeri" (kartu internasional) tersedia.
+	writeJSON(w, 200, map[string]any{"packages": list, "extend_price": domain.ExtendPrice,
+		"payment": map[string]any{"gateway": a.Pay.ActiveGateway(), "card_intl": a.Pay.CardIntlAvailable()}})
 }
 
 func (a *App) themes(w http.ResponseWriter, r *http.Request) {
@@ -798,6 +812,8 @@ func (a *App) createOrder(w http.ResponseWriter, r *http.Request) {
 		Package      domain.Package `json:"package"`
 		Promo        string         `json:"promo"`
 		Kind         string         `json:"kind"`
+		// International: bayar dari luar negeri dengan kartu kredit/debit internasional (lewat Midtrans).
+		International bool `json:"international"`
 	}
 	if err := readJSON(r, &in); err != nil {
 		writeErr(w, 400, "format tidak valid")
@@ -813,7 +829,7 @@ func (a *App) createOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u := currentUser(r)
-	o, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: u.ID, Package: in.Package, PromoCode: in.Promo, Kind: in.Kind,
+	o, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: u.ID, Package: in.Package, PromoCode: in.Promo, Kind: in.Kind, International: in.International,
 		BuyerName: firstNonEmpty(u.Name, coupleName(inv.Content)), BuyerEmail: u.Email, BuyerPhone: u.Phone})
 	if err != nil {
 		a.fail(w, err)
@@ -847,7 +863,9 @@ func (a *App) upgradeOrder(w http.ResponseWriter, r *http.Request) {
 	if inv == nil {
 		return
 	}
-	no, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: currentUser(r).ID, Package: in.Package, PromoCode: in.Promo})
+	// Upgrade dari tagihan kartu internasional tetap lewat kartu internasional.
+	no, err := a.Pay.Checkout(r.Context(), payment.CheckoutInput{InvitationID: inv.ID, UserID: currentUser(r).ID, Package: in.Package, PromoCode: in.Promo,
+		International: o.Gateway == payment.GatewayMidtransCard})
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -855,7 +873,7 @@ func (a *App) upgradeOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, map[string]any{"order": no})
 }
 
-// getOrder dipakai halaman sukses (auto-refresh). Bila masih pending, sekalian cek ulang ke iPaymu.
+// getOrder dipakai halaman sukses (auto-refresh). Bila masih pending, sekalian cek ulang ke gateway order itu.
 func (a *App) getOrder(w http.ResponseWriter, r *http.Request) {
 	o, err := a.Store.GetOrderByRef(r.Context(), r.PathValue("ref"))
 	if err != nil {
@@ -872,7 +890,7 @@ func (a *App) getOrder(w http.ResponseWriter, r *http.Request) {
 			if v, err := a.Pay.Verify(r.Context(), o.ReferenceID, ""); err == nil {
 				o = v
 			} else if !errors.Is(err, payment.ErrNotPaid) && !errors.Is(err, payment.ErrOrderClosed) {
-				a.Log.Warn("cek status order ke iPaymu gagal", "ref", o.ReferenceID, "err", err)
+				a.Log.Warn("cek status order ke gateway gagal", "gateway", o.Gateway, "ref", o.ReferenceID, "err", err)
 			}
 		}
 	}
@@ -903,6 +921,73 @@ func (a *App) ipaymuWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"success": true})
+}
+
+// midtransWebhook: signature_key diperiksa dengan server key, lalu status selalu dicek ulang lewat GET Status
+// Midtrans sebelum order ditandai lunas. Midtrans mengulang notifikasi bila jawaban bukan 2xx.
+func (a *App) midtransWebhook(w http.ResponseWriter, r *http.Request) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	if err != nil {
+		writeErr(w, 400, "body tidak terbaca")
+		return
+	}
+	n, err := a.Pay.HandleMidtransNotification(r.Context(), raw)
+	ref := ""
+	if n != nil {
+		ref = n.OrderID
+	}
+	switch {
+	case err == nil:
+		writeJSON(w, 200, map[string]bool{"success": true})
+	case errors.Is(err, payment.ErrBadCallback):
+		a.Log.Warn("notifikasi Midtrans tidak lengkap", "raw", string(raw))
+		writeErr(w, 400, "notifikasi tidak lengkap")
+	case errors.Is(err, payment.ErrBadSignature):
+		a.Log.Warn("notifikasi Midtrans dengan signature salah", "ref", ref)
+		writeErr(w, 401, "signature tidak cocok")
+	case errors.Is(err, store.ErrNotFound):
+		// Order tidak dikenal, misalnya tombol tes notifikasi di dashboard Midtrans. Dijawab 200 agar tidak diulang.
+		a.Log.Info("notifikasi Midtrans untuk order yang tidak ada", "ref", ref)
+		writeJSON(w, 200, map[string]bool{"success": true})
+	case errors.Is(err, payment.ErrGateway) && a.Pay.Midtrans == nil:
+		writeErr(w, 404, "Midtrans tidak aktif")
+	default:
+		a.Log.Error("notifikasi Midtrans", "ref", ref, "err", err)
+		writeErr(w, 503, "gagal memproses, Midtrans akan mengulang")
+	}
+}
+
+// tripayWebhook: X-Callback-Signature diperiksa dengan private key, lalu status selalu dicek ulang lewat
+// transaction/detail Tripay sebelum order ditandai lunas. Tripay menunggu jawaban {"success": true}.
+func (a *App) tripayWebhook(w http.ResponseWriter, r *http.Request) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	if err != nil {
+		writeErr(w, 400, "body tidak terbaca")
+		return
+	}
+	cb, err := a.Pay.HandleTripayCallback(r.Context(), raw, r.Header.Get("X-Callback-Signature"), r.Header.Get("X-Callback-Event"))
+	ref := ""
+	if cb != nil {
+		ref = cb.MerchantRef
+	}
+	switch {
+	case err == nil:
+		writeJSON(w, 200, map[string]bool{"success": true})
+	case errors.Is(err, payment.ErrBadSignature):
+		a.Log.Warn("callback Tripay dengan signature salah")
+		writeJSON(w, 401, map[string]any{"success": false, "message": "signature tidak cocok"})
+	case errors.Is(err, payment.ErrBadCallback):
+		a.Log.Warn("callback Tripay tidak lengkap", "raw", string(raw))
+		writeJSON(w, 400, map[string]any{"success": false, "message": "callback tidak lengkap"})
+	case errors.Is(err, store.ErrNotFound):
+		a.Log.Info("callback Tripay untuk order yang tidak ada", "ref", ref)
+		writeJSON(w, 200, map[string]bool{"success": true})
+	case errors.Is(err, payment.ErrGateway) && a.Pay.Tripay == nil:
+		writeErr(w, 404, "Tripay tidak aktif")
+	default:
+		a.Log.Error("callback Tripay", "ref", ref, "err", err)
+		writeJSON(w, 500, map[string]any{"success": false, "message": "gagal memproses"})
+	}
 }
 
 // ---------- Admin ----------

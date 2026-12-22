@@ -295,6 +295,7 @@ type Order struct {
 	Discount     int         `json:"discount"`
 	PromoCode    string      `json:"promo_code,omitempty"`
 	Status       OrderStatus `json:"status"`
+	Gateway      string      `json:"gateway,omitempty"` // ipaymu | midtrans | tripay | midtrans_card (kartu internasional); kosong (order lama) = ipaymu
 	GatewayRef   string      `json:"gateway_ref,omitempty"`
 	PaymentURL   string      `json:"payment_url,omitempty"`
 	PaidAt       *time.Time  `json:"paid_at,omitempty"`

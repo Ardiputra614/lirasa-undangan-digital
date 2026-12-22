@@ -6,7 +6,7 @@ Kamu membangun "Lirasa by ARVEPoS" (proyek undangan-lirasa), platform undangan d
 
 Aturan:
 - Stack: Go 1.23+ (net/http router, pgx, sqlc, goose), PostgreSQL di **Neon** (pooled URL untuk app, direct URL untuk migrasi), Redis, React + esbuild, Tailwind v4 hanya untuk dashboard, CSS Modules untuk tema undangan.
-- Pembayaran HANYA iPaymu API v2. Status order jadi "paid" hanya setelah callback diverifikasi ulang lewat API cek transaksi iPaymu. Jangan pernah percaya isi callback mentah.
+- Pembayaran lewat Tripay (bawaan), Midtrans Snap atau iPaymu API v2 (dipilih dengan PAYMENT_GATEWAY; kosong = Tripay bila kuncinya ada, lalu Midtrans, lalu iPaymu; order menyimpan gateway-nya, kartu internasional luar negeri = midtrans_card lewat Midtrans). Status order jadi "paid" hanya setelah dicek ulang ke API gateway order itu (cek transaksi iPaymu / GET Status Midtrans / transaction/detail Tripay). Jangan pernah percaya isi callback mentah.
 - Upload gambar HANYA Cloudinary dengan signed upload. API secret hanya di server Go.
 - Semua secret lewat environment variable. Buat .env.example, jangan pernah commit .env.
 - Halaman undangan publik: noindex default, OG tag dirender server, tanpa data tamu di HTML.

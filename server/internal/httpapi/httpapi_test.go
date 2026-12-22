@@ -585,3 +585,167 @@ func TestSalamSampaiKeHalaman(t *testing.T) {
 		t.Fatal("salam pembuka dan penutup (termasuk kosong) harus sampai ke halaman undangan")
 	}
 }
+
+func TestMidtransWebhookEndToEnd(t *testing.T) {
+	a, st, _ := newApp(t)
+	mt := payment.NewFakeMidtrans("http://x")
+	a.Pay.Midtrans, a.Pay.Active, a.FakeMidtrans = mt, payment.GatewayMidtrans, mt
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID, Slug string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature"}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if w.Code != 201 || res.Order.Gateway != payment.GatewayMidtrans || res.Order.PaymentURL == "" {
+		t.Fatalf("order: %d %s", w.Code, w.Body)
+	}
+	post := func(body []byte) int {
+		r := httptest.NewRequest("POST", "/api/v1/webhooks/midtrans", strings.NewReader(string(body)))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		a.Handler().ServeHTTP(w, r)
+		return w.Code
+	}
+	n := mt.SetStatus(res.Order.ReferenceID, "settlement", "accept")
+	bad := *n
+	bad.SignatureKey = strings.Repeat("0", 128)
+	b, _ := json.Marshal(bad)
+	if code := post(b); code != 401 {
+		t.Fatalf("signature salah harus 401, dapat %d", code)
+	}
+	if got, _ := st.GetInvitation(context.Background(), inv.ID); got.Status == domain.StatusActive {
+		t.Fatal("notifikasi palsu tidak boleh mengaktifkan")
+	}
+	// Tombol tes di dashboard Midtrans: order tidak dikenal, signature benar, dijawab 200.
+	unknown := &payment.MidtransNotification{OrderID: "tes-123", StatusCode: "200", GrossAmount: "10000.00", TransactionStatus: "settlement",
+		SignatureKey: payment.MidtransSignature("tes-123", "200", "10000.00", payment.FakeServerKey)}
+	b, _ = json.Marshal(unknown)
+	if code := post(b); code != 200 {
+		t.Fatalf("order tidak dikenal harus 200, dapat %d", code)
+	}
+	b, _ = json.Marshal(n)
+	if code := post(b); code != 200 {
+		t.Fatalf("notifikasi asli harus 200, dapat %d", code)
+	}
+	if got, _ := st.GetInvitation(context.Background(), inv.ID); got.Status != domain.StatusActive {
+		t.Fatalf("undangan harus aktif: %s", got.Status)
+	}
+	if code := post([]byte(`{}`)); code != 400 {
+		t.Fatalf("body kosong harus 400, dapat %d", code)
+	}
+}
+
+func TestFakeMidtransSimulatorPage(t *testing.T) {
+	a, st, _ := newApp(t)
+	mt := payment.NewFakeMidtrans("http://x")
+	a.Pay.Midtrans, a.Pay.Active, a.FakeMidtrans = mt, payment.GatewayMidtrans, mt
+	c := a.as(t, st, "klien2@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature"}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	ref := res.Order.ReferenceID
+	if w = c.do("GET", "/dev/midtrans/"+ref, ""); w.Code != 200 || !strings.Contains(w.Body.String(), ref) {
+		t.Fatalf("halaman simulator: %d", w.Code)
+	}
+	r := httptest.NewRequest("POST", "/dev/midtrans/"+ref, strings.NewReader("act=settlement"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rw := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rw, r)
+	if rw.Code != 303 {
+		t.Fatalf("simulator harus redirect, %d", rw.Code)
+	}
+	if got, _ := st.GetOrderByRef(context.Background(), ref); got.Status != domain.OrderPaid {
+		t.Fatalf("simulator bayar harus melunasi: %s", got.Status)
+	}
+}
+
+func TestTripayWebhookEndToEnd(t *testing.T) {
+	a, st, _ := newApp(t)
+	tp := payment.NewFakeTripay("http://x")
+	a.Pay.Tripay, a.Pay.Active, a.FakeTripay = tp, payment.GatewayTripay, tp
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature"}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if w.Code != 201 || res.Order.Gateway != payment.GatewayTripay {
+		t.Fatalf("order: %d %s", w.Code, w.Body)
+	}
+	post := func(body []byte, sig string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/api/v1/webhooks/tripay", strings.NewReader(string(body)))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Callback-Signature", sig)
+		r.Header.Set("X-Callback-Event", "payment_status")
+		rw := httptest.NewRecorder()
+		a.Handler().ServeHTTP(rw, r)
+		return rw
+	}
+	raw, sig := tp.SetStatus(res.Order.GatewayRef, "PAID")
+	if rw := post(raw, strings.Repeat("0", 64)); rw.Code != 401 {
+		t.Fatalf("signature salah harus 401, %d", rw.Code)
+	}
+	unknown := []byte(`{"reference":"DEV-X","merchant_ref":"TDG-TIDAK-ADA","status":"PAID"}`)
+	if rw := post(unknown, payment.TripayCallbackSignature(unknown, payment.FakeTripayPrivateKey)); rw.Code != 200 {
+		t.Fatalf("order tidak dikenal harus 200, %d", rw.Code)
+	}
+	if rw := post(raw, sig); rw.Code != 200 || !strings.Contains(rw.Body.String(), `"success":true`) {
+		t.Fatalf("callback asli: %d %s", rw.Code, rw.Body)
+	}
+	if got, _ := st.GetInvitation(context.Background(), inv.ID); got.Status != domain.StatusActive {
+		t.Fatalf("undangan harus aktif: %s", got.Status)
+	}
+}
+
+func TestInternationalCardCheckout(t *testing.T) {
+	a, st, _ := newApp(t)
+	anon := a.as(t, st, "tamu@contoh.id", domain.RoleCustomer)
+	var pk struct {
+		Payment struct {
+			Gateway  string `json:"gateway"`
+			CardIntl bool   `json:"card_intl"`
+		} `json:"payment"`
+	}
+	_ = json.Unmarshal(anon.do("GET", "/api/v1/packages", "").Body.Bytes(), &pk)
+	if pk.Payment.CardIntl {
+		t.Fatal("tanpa Midtrans, pilihan luar negeri tidak boleh tampil")
+	}
+	c := a.as(t, st, "klien@contoh.id", domain.RoleCustomer)
+	w := c.do("POST", "/api/v1/invitations", `{"theme":"kawung-emas"}`)
+	var inv struct{ ID string }
+	_ = json.Unmarshal(w.Body.Bytes(), &inv)
+	if w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature","international":true}`); w.Code != 422 {
+		t.Fatalf("kartu internasional tanpa Midtrans harus 422, %d %s", w.Code, w.Body)
+	}
+
+	mt := payment.NewFakeMidtrans("http://x")
+	tp := payment.NewFakeTripay("http://x")
+	a.Pay.Midtrans, a.Pay.Tripay, a.Pay.Active, a.FakeMidtrans, a.FakeTripay = mt, tp, "", mt, tp
+	_ = json.Unmarshal(anon.do("GET", "/api/v1/packages", "").Body.Bytes(), &pk)
+	if pk.Payment.Gateway != payment.GatewayTripay || !pk.Payment.CardIntl {
+		t.Fatalf("bawaan harus Tripay dan kartu internasional tersedia: %+v", pk.Payment)
+	}
+	w = c.do("POST", "/api/v1/orders", `{"invitation_id":"`+inv.ID+`","package":"signature","international":true}`)
+	var res struct{ Order domain.Order }
+	_ = json.Unmarshal(w.Body.Bytes(), &res)
+	if w.Code != 201 || res.Order.Gateway != payment.GatewayMidtransCard || !mt.CardOnly(res.Order.ReferenceID) {
+		t.Fatalf("order kartu internasional: %d %s", w.Code, w.Body)
+	}
+	n := mt.SetStatus(res.Order.ReferenceID, "settlement", "accept")
+	b, _ := json.Marshal(n)
+	r := httptest.NewRequest("POST", "/api/v1/webhooks/midtrans", strings.NewReader(string(b)))
+	r.Header.Set("Content-Type", "application/json")
+	rw := httptest.NewRecorder()
+	a.Handler().ServeHTTP(rw, r)
+	if rw.Code != 200 {
+		t.Fatalf("notifikasi Midtrans untuk tagihan kartu harus 200, %d", rw.Code)
+	}
+	if got, _ := st.GetInvitation(context.Background(), inv.ID); got.Status != domain.StatusActive {
+		t.Fatalf("undangan harus aktif setelah kartu lunas: %s", got.Status)
+	}
+}

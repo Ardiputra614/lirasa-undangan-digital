@@ -82,18 +82,56 @@ func Run() {
 		os.Exit(1)
 	}
 
+	switch cfg.PaymentGateway {
+	case "", payment.GatewayIPaymu, payment.GatewayMidtrans, payment.GatewayTripay:
+	default:
+		log.Error("PAYMENT_GATEWAY harus kosong (otomatis), ipaymu, midtrans atau tripay", "nilai", cfg.PaymentGateway)
+		os.Exit(1)
+	}
 	var gw payment.Gateway
 	var fake *payment.Fake
+	ipaymuReady := true
 	switch cfg.IPaymuMode {
 	case "sandbox", "production":
 		gw = payment.NewIPaymu(cfg.IPaymuVA, cfg.IPaymuAPIKey, cfg.IPaymuMode == "sandbox")
 	default:
 		if !cfg.Dev() {
-			log.Error("IPAYMU_MODE=fake dilarang di produksi")
+			if cfg.PaymentGateway == payment.GatewayIPaymu {
+				log.Error("IPAYMU_MODE=fake dilarang di produksi")
+				os.Exit(1)
+			}
+			// Gateway lain dipakai dan iPaymu belum dikonfigurasi: klien iPaymu tetap ada untuk order iPaymu lama
+			// (bila ada), tetapi panggilannya akan gagal sampai IPAYMU_MODE/IPAYMU_VA/IPAYMU_API_KEY diisi.
+			// Bila ternyata tidak ada gateway lain yang siap, server berhenti di bawah.
+			ipaymuReady = false
+			gw = payment.NewIPaymu(cfg.IPaymuVA, cfg.IPaymuAPIKey, false)
+		} else {
+			fake = payment.NewFake(cfg.PublicURL)
+			gw = fake
+		}
+	}
+
+	var mt payment.Midtrans
+	var fakeMT *payment.FakeMidtrans
+	switch cfg.MidtransMode {
+	case "sandbox", "production":
+		if cfg.MidtransServerKey == "" {
+			if cfg.PaymentGateway == payment.GatewayMidtrans {
+				log.Error("MIDTRANS_SERVER_KEY wajib diisi bila PAYMENT_GATEWAY=midtrans")
+				os.Exit(1)
+			}
+			log.Warn("MIDTRANS_SERVER_KEY kosong, Midtrans tidak dipakai")
+		} else {
+			mt = payment.NewMidtrans(cfg.MidtransServerKey, cfg.MidtransMode == "production")
+		}
+	default:
+		if cfg.Dev() {
+			fakeMT = payment.NewFakeMidtrans(cfg.PublicURL)
+			mt = fakeMT
+		} else if cfg.PaymentGateway == payment.GatewayMidtrans {
+			log.Error("MIDTRANS_MODE=fake dilarang di produksi; isi MIDTRANS_MODE=sandbox atau production")
 			os.Exit(1)
 		}
-		fake = payment.NewFake(cfg.PublicURL)
-		gw = fake
 	}
 
 	httpc := &http.Client{Timeout: 10 * time.Second}
@@ -110,14 +148,48 @@ func Run() {
 	}
 
 	invSvc := &invitation.Service{Store: st, Limiter: limiter, Captcha: &httpapi.Turnstile{Secret: cfg.TurnstileSecret, HTTP: httpc}, PhoneKey: phoneKey, Now: time.Now}
-	paySvc := &payment.Service{Store: st, Gateway: gw, Notify: httpapi.LogNotifier{Log: log}, Purge: purger, Media: cloud,
+	var tp payment.Tripay
+	var fakeTP *payment.FakeTripay
+	switch cfg.TripayMode {
+	case "sandbox", "production":
+		if cfg.TripayAPIKey == "" || cfg.TripayPrivateKey == "" || cfg.TripayMerchant == "" {
+			if cfg.PaymentGateway == payment.GatewayTripay {
+				log.Error("TRIPAY_API_KEY, TRIPAY_PRIVATE_KEY dan TRIPAY_MERCHANT_CODE wajib diisi bila PAYMENT_GATEWAY=tripay")
+				os.Exit(1)
+			}
+			log.Warn("kunci Tripay belum lengkap, Tripay tidak dipakai")
+		} else {
+			tp = payment.NewTripay(cfg.TripayAPIKey, cfg.TripayPrivateKey, cfg.TripayMerchant, cfg.TripayMethod, cfg.TripayMode == "production")
+		}
+	default:
+		if cfg.Dev() {
+			fakeTP = payment.NewFakeTripay(cfg.PublicURL)
+			tp = fakeTP
+		} else if cfg.PaymentGateway == payment.GatewayTripay {
+			log.Error("TRIPAY_MODE=fake dilarang di produksi; isi TRIPAY_MODE=sandbox atau production")
+			os.Exit(1)
+		}
+	}
+
+	paySvc := &payment.Service{Store: st, Gateway: gw, Midtrans: mt, Tripay: tp, Active: cfg.PaymentGateway, Notify: httpapi.LogNotifier{Log: log}, Purge: purger, Media: cloud,
 		PublicURL: cfg.PublicURL, APIURL: cfg.APIURL, Now: time.Now, Log: log}
+	active := paySvc.ActiveGateway()
+	if active == payment.GatewayIPaymu && !ipaymuReady {
+		log.Error("tidak ada gateway pembayaran yang siap: isi kunci Tripay, Midtrans, atau iPaymu (IPAYMU_MODE=fake dilarang di produksi)")
+		os.Exit(1)
+	}
+	if !ipaymuReady {
+		log.Warn("iPaymu belum dikonfigurasi; tagihan baru memakai " + active)
+	}
+	if cfg.PaymentGateway == "" {
+		log.Info("PAYMENT_GATEWAY kosong: gateway dipilih otomatis", "gateway", active)
+	}
 
 	app := &httpapi.App{
 		Cfg: cfg, Log: log, Store: st, Limiter: limiter,
 		Codes:    &auth.EmailCode{KV: kv, Mailer: mailer, Secret: []byte(cfg.SessionSecret)},
 		Sessions: &auth.Sessions{Secret: []byte(cfg.SessionSecret), Secure: !cfg.Dev(), CookieDomain: cfg.CookieDomain, Now: time.Now},
-		Inv:      invSvc, Pay: paySvc, Fake: fake, Cloud: cloud, Purger: purger, Now: time.Now, Started: time.Now(),
+		Inv:      invSvc, Pay: paySvc, Fake: fake, FakeMidtrans: fakeMT, FakeTripay: fakeTP, Cloud: cloud, Purger: purger, Now: time.Now, Started: time.Now(),
 		Files: httpapi.ResolveFiles(cfg),
 	}
 	log.Info("frontend", "web", app.Files.Source["web"], "app", app.Files.Source["app"], "invite", app.Files.Source["invite"])
@@ -147,7 +219,7 @@ func Run() {
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
-		log.Info("Lirasa API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode, "revisi", buildRevision())
+		log.Info("Lirasa API berjalan", "addr", cfg.Addr, "env", cfg.Env, "ipaymu", cfg.IPaymuMode, "midtrans", cfg.MidtransMode, "tripay", cfg.TripayMode, "gateway", paySvc.ActiveGateway(), "revisi", buildRevision())
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Error("server", "err", err)
 			os.Exit(1)

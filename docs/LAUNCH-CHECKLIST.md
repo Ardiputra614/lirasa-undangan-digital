@@ -14,7 +14,10 @@
 - [ ] Sentry DSN di `SENTRY_DSN` (Go + frontend).
 - [ ] OpenTelemetry: kirim trace ke `OTEL_EXPORTER_OTLP_ENDPOINT`. Server sudah meneruskan/membuat header `traceparent` di setiap request.
 - [ ] Uptime check setiap 1 menit ke `/healthz` dan ke 3 halaman undangan aktif (`/demo-majalah` dsb.).
-- [ ] Alert bila callback iPaymu gagal diverifikasi lebih dari 3 kali per jam (log `callback iPaymu`).
+- [ ] Alert bila callback pembayaran gagal diverifikasi lebih dari 3 kali per jam (log `callback pembayaran`, `notifikasi Midtrans`).
+- [ ] Midtrans: Notification URL `https://lirasa.arvepos.com/api/v1/webhooks/midtrans` diisi di dashboard, `MIDTRANS_MODE=production` setelah akun aktif.
+- [ ] Tripay (gateway bawaan): URL Callback merchant `https://lirasa.arvepos.com/api/v1/webhooks/tripay`, `TRIPAY_MODE=production` setelah merchant aktif. Log "gateway" harus `tripay` setelah kunci diisi.
+- [ ] Pembeli luar negeri: metode Kartu Kredit aktif di dashboard Midtrans; coba "Bayar dari luar negeri" di sandbox dengan kartu uji 3D Secure.
 
 ## Pembayaran
 - [ ] `IPAYMU_MODE=sandbox`: uji QRIS, VA, e-wallet, retail. Pastikan callback ganda tidak menggandakan invoice.

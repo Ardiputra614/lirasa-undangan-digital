@@ -57,7 +57,7 @@ Di panel ARVEDEPLOY, buat project dari repo ini:
 - Output frontend: `apps/web/dist` (ARVEDEPLOY menjalankan `npm run build` di `apps/web`, yang membangun seluruh React lalu `go build` menanamnya ke binary)
 - Health check: `/healthz`
 - Database project: **jangan** pilih; Lirasa memakai Neon lewat `DATABASE_URL`.
-- Environment: salin isi `.env` produksi (`APP_ENV=production`, `PUBLIC_URL=https://lirasa.arvepos.com`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, rahasia, SMTP, iPaymu, Cloudinary). `ADDR` tidak perlu diisi: server otomatis listen di `127.0.0.1:$PORT` dari ARVEDEPLOY.
+- Environment: salin isi `.env` produksi (`APP_ENV=production`, `PUBLIC_URL=https://lirasa.arvepos.com`, `DATABASE_URL`, `DATABASE_URL_DIRECT`, rahasia, SMTP, kunci Tripay, Midtrans dan/atau iPaymu, Cloudinary; `PAYMENT_GATEWAY` boleh kosong: Tripay dipakai begitu kuncinya terisi, sebelum itu gateway yang kuncinya ada). `ADDR` tidak perlu diisi: server otomatis listen di `127.0.0.1:$PORT` dari ARVEDEPLOY.
 - Domain: `lirasa.arvepos.com`, lalu Buat HTTPS.
 
 Bila sebelumnya dipasang manual (systemd + nginx di atas), matikan dulu situs nginx manual untuk domain yang sama supaya tidak bentrok.

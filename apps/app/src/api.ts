@@ -44,10 +44,11 @@ export function useThemes() {
   return t;
 }
 
-// Buat ulang tagihan untuk order yang sama (paket, jenis, dan promo sama) lalu langsung ke halaman pembayaran iPaymu.
+// Buat ulang tagihan untuk order yang sama (paket, jenis, dan promo sama) lalu langsung ke halaman pembayaran (iPaymu, Midtrans, atau Tripay).
 // Tagihan lama yang masih pending tanpa link pembayaran dibatalkan dulu.
-export async function payAgain(o: { reference_id: string; invitation_id: string; package: string; kind: string; status: string; promo_code?: string }) {
+// Tagihan kartu internasional (gateway midtrans_card) dibuat ulang lewat kartu internasional juga.
+export async function payAgain(o: { reference_id: string; invitation_id: string; package: string; kind: string; status: string; promo_code?: string; gateway?: string }) {
   if (o.status === 'pending') await api('POST', `/orders/${o.reference_id}/cancel`, {}).catch(() => undefined);
-  const r = await api<{ order: { reference_id: string; payment_url?: string } }>('POST', '/orders', { invitation_id: o.invitation_id, package: o.package, kind: o.kind, promo: o.promo_code ?? '' });
+  const r = await api<{ order: { reference_id: string; payment_url?: string } }>('POST', '/orders', { invitation_id: o.invitation_id, package: o.package, kind: o.kind, promo: o.promo_code ?? '', international: o.gateway === 'midtrans_card' });
   if (r.order.payment_url) location.href = r.order.payment_url; else location.href = `/app/bayar/${r.order.reference_id}`;
 }

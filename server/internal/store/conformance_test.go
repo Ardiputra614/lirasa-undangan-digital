@@ -130,6 +130,14 @@ func conformance(t *testing.T, s Store, mem bool) {
 	must(s.CreateOrder(ctx, o), "order")
 	_, err = s.UpdateOrder(ctx, o.ReferenceID, func(x *domain.Order) error { x.Status = domain.OrderPaid; return nil })
 	must(err, "update order")
+	om := &domain.Order{ReferenceID: "TDG-MT-" + suffix, InvitationID: inv.ID, UserID: u.ID, Package: domain.PkgHemat, Kind: "new", Amount: 249000, Status: domain.OrderPending, Gateway: "midtrans", GatewayRef: "snap-token"}
+	must(s.CreateOrder(ctx, om), "order midtrans")
+	if g, err := s.GetOrderByRef(ctx, om.ReferenceID); err != nil || g.Gateway != "midtrans" || g.GatewayRef != "snap-token" {
+		t.Fatalf("gateway order tidak tersimpan: %+v %v", g, err)
+	}
+	if g, _ := s.GetOrderByRef(ctx, o.ReferenceID); !mem && g.Gateway != "ipaymu" {
+		t.Fatalf("order tanpa gateway harus ipaymu di Postgres: %q", g.Gateway)
+	}
 	ins, err := s.InsertPaymentEvent(ctx, &domain.PaymentEvent{OrderRef: o.ReferenceID, IdempotencyKey: "k" + suffix, Payload: json.RawMessage(`{"status":"berhasil"}`)})
 	must(err, "payment event")
 	ins2, _ := s.InsertPaymentEvent(ctx, &domain.PaymentEvent{OrderRef: o.ReferenceID, IdempotencyKey: "k" + suffix, Payload: json.RawMessage(`{}`)})

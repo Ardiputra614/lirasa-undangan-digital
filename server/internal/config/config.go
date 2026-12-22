@@ -30,6 +30,14 @@ type Config struct {
 	IPaymuMode        string // fake | sandbox | production
 	IPaymuVA          string
 	IPaymuAPIKey      string
+	PaymentGateway    string // "" (otomatis: tripay > midtrans > ipaymu menurut kunci yang ada) | ipaymu | midtrans | tripay
+	MidtransMode      string // fake | sandbox | production
+	MidtransServerKey string
+	TripayMode        string // fake | sandbox | production
+	TripayAPIKey      string
+	TripayPrivateKey  string
+	TripayMerchant    string
+	TripayMethod      string // kode channel Tripay, mis. QRIS
 	CloudName         string
 	CloudAPIKey       string
 	CloudSecret       string
@@ -139,6 +147,14 @@ func Load() Config {
 		IPaymuMode:        get("IPAYMU_MODE", "fake"),
 		IPaymuVA:          get("IPAYMU_VA", ""),
 		IPaymuAPIKey:      get("IPAYMU_API_KEY", ""),
+		PaymentGateway:    strings.ToLower(strings.TrimSpace(get("PAYMENT_GATEWAY", ""))),
+		MidtransMode:      get("MIDTRANS_MODE", "fake"),
+		MidtransServerKey: strings.TrimSpace(get("MIDTRANS_SERVER_KEY", "")),
+		TripayMode:        get("TRIPAY_MODE", "fake"),
+		TripayAPIKey:      strings.TrimSpace(get("TRIPAY_API_KEY", "")),
+		TripayPrivateKey:  strings.TrimSpace(get("TRIPAY_PRIVATE_KEY", "")),
+		TripayMerchant:    strings.TrimSpace(get("TRIPAY_MERCHANT_CODE", "")),
+		TripayMethod:      strings.ToUpper(strings.TrimSpace(get("TRIPAY_METHOD", "QRIS"))),
 		CloudName:         get("CLOUDINARY_CLOUD_NAME", "demo"),
 		CloudAPIKey:       get("CLOUDINARY_API_KEY", ""),
 		CloudSecret:       get("CLOUDINARY_API_SECRET", ""),

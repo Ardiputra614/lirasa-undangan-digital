@@ -108,8 +108,8 @@ expired --perpanjang Rp49 rb--> active
 Hanya callback yang terverifikasi yang bisa mengubah status undangan menjadi `active`. Tombol "saya sudah bayar" di sisi frontend tidak pernah mengubah status.
 
 1. **Draft gratis.** Semua orang bisa membuat dan mengedit undangan tanpa membayar. Status: `draft`. Link preview diberi watermark dan `noindex`, aktif selama 3 hari.
-2. **Checkout.** Sistem membuat `order` dengan harga yang dikunci, lalu memanggil API iPaymu (Redirect Payment) untuk QRIS, VA, e-wallet, retail (Alfamart/Indomaret), atau kartu. Status: `pending_payment`. Tagihan kedaluwarsa dalam 24 jam.
-3. **Callback pembayaran.** iPaymu memanggil `notifyUrl` di backend Go. Backend tidak langsung percaya isi callback: status dicek ulang lewat API cek transaksi iPaymu (request bertanda tangan HMAC-SHA256), nominal dan `reference_id` dicocokkan, lalu idempotency key diperiksa, lalu order ditandai `paid`. Status undangan berubah menjadi `active`, `expires_at` diisi sesuai paket, dan watermark hilang. Invoice dikirim via email dan WhatsApp.
+2. **Checkout.** Sistem membuat `order` dengan harga yang dikunci, lalu memanggil gateway aktif (`PAYMENT_GATEWAY`, bawaan Tripay closed payment satu metode; atau Midtrans Snap, atau iPaymu Redirect Payment; kosong = Tripay bila kuncinya ada, lalu Midtrans, lalu iPaymu) untuk QRIS, VA, e-wallet, retail (Alfamart/Indomaret), atau kartu. Pembeli luar negeri bisa memilih "Bayar dari luar negeri": tagihan dibuat lewat Snap Midtrans khusus kartu internasional (3D Secure, harga rupiah). Status: `pending_payment`. Tagihan kedaluwarsa dalam 24 jam.
+3. **Callback pembayaran.** iPaymu memanggil `notifyUrl` (atau Midtrans mengirim HTTP notification bertanda tangan SHA512, atau Tripay mengirim callback bertanda tangan HMAC-SHA256) ke backend Go. Order menyimpan gateway yang membuatnya, jadi order lama tetap dicek ke gateway asalnya. Untuk Midtrans, status dicek ulang lewat GET Status dan nominal harus sama persis. Backend tidak langsung percaya isi callback: status dicek ulang lewat API cek transaksi iPaymu (request bertanda tangan HMAC-SHA256), nominal dan `reference_id` dicocokkan, lalu idempotency key diperiksa, lalu order ditandai `paid`. Status undangan berubah menjadi `active`, `expires_at` diisi sesuai paket, dan watermark hilang. Invoice dikirim via email dan WhatsApp.
 4. **Upgrade.** Pindah ke paket yang lebih tinggi cukup membayar selisihnya. Masa aktif mengikuti paket baru dan dihitung dari tanggal pembayaran pertama.
 4a. **Riwayat pesanan.** Halaman "Pesanan" di dashboard menampilkan semua tagihan pelanggan. Tagihan yang belum dibayar bisa dilanjutkan atau dibatalkan; tagihan kedaluwarsa menawarkan "Buat tagihan baru". Checkout memakai ulang tagihan pending yang masih berlaku untuk paket dan promo yang sama.
 4b. **Hapus undangan.** Undangan hilang dari daftar pengguna (status `archived`), data pembayaran belum lunas (pending, kedaluwarsa, gagal) ikut dihapus; order lunas dan refund tetap disimpan. Membuat undangan dari tema wajib login; tidak ada draft anonim. "Bayar lagi" membuat ulang tagihan dengan paket yang sama dan langsung ke iPaymu.
@@ -174,7 +174,7 @@ MVP hanya berisi fitur yang dibutuhkan agar pasangan bisa membeli, membagikan, d
 **US-05 — Membayar.** Sebagai pasangan, saya ingin bayar dengan QRIS dan undangan langsung aktif.
 
 - Undangan aktif kurang dari 10 detik setelah callback terverifikasi, dengan halaman sukses yang terbarui otomatis.
-- Jika callback terlambat, sistem melakukan polling status ke iPaymu setiap 30 detik hingga 30 menit.
+- Jika callback terlambat, sistem melakukan polling status ke gateway order (iPaymu atau Midtrans) setiap 30 detik hingga 30 menit.
 
 ## 6. Arah desain (anti AI-slop)
 
@@ -236,7 +236,7 @@ Keputusan kuncinya: React tidak dipakai sebagai satu SPA besar. Ada tiga fronten
 | Dashboard & editor | React + Vite SPA, TanStack Query, Zustand | Di belakang login, tidak perlu SEO |
 | Runtime undangan | React + Vite, satu chunk per tema, di-hydrate dari JSON yang di-inline Go | JS kecil, preview WhatsApp tetap muncul |
 | Styling | CSS variables sebagai token + Tailwind v4 untuk dashboard, CSS Modules untuk tema | Tema tidak tercemar utilitas dan tidak terlihat seragam |
-| Pembayaran | iPaymu API v2 (Redirect Payment): QRIS, VA, e-wallet, retail, kartu | Metode lokal lengkap. Request ditandatangani HMAC-SHA256, callback ke `notifyUrl` |
+| Pembayaran | Tripay (closed payment, bawaan), Midtrans Snap, atau iPaymu API v2 (Redirect Payment), dipilih lewat `PAYMENT_GATEWAY`: QRIS, VA, e-wallet, retail, kartu; kartu internasional untuk pembeli luar negeri lewat Midtrans | Metode lokal lengkap. Request ditandatangani HMAC-SHA256, callback ke `notifyUrl` |
 | Infra | Docker, 1 VPS region Jakarta/Singapura, Cloudflare di depan, Cloudflare for SaaS untuk domain custom | Murah di awal, SSL domain pelanggan otomatis |
 | Observability | OpenTelemetry, Sentry, uptime check | Tahu ada error sebelum pembeli komplain |
 
@@ -289,7 +289,7 @@ Struktur repo berupa monorepo (pnpm + Turborepo untuk frontend, `/server` untuk 
 - `POST /media/sign`, `POST /webhooks/cloudinary`
 - `GET/POST /invitations/{id}/guests`, `POST /invitations/{id}/guests/import`
 - `POST /public/{slug}/rsvp`, `POST /public/{slug}/wishes` (rate limit + Turnstile)
-- `POST /orders`, `POST /orders/{id}/upgrade`, `POST /webhooks/ipaymu`
+- `POST /orders`, `POST /orders/{id}/upgrade`, `POST /webhooks/ipaymu`, `POST /webhooks/midtrans`, `POST /webhooks/tripay`
 - `GET /orders` (riwayat pesanan pemilik), `POST /orders/{ref}/cancel` (batalkan tagihan pending), `GET /admin/refund-queue` (pembayaran masuk yang undangannya tidak bisa diaktifkan)
 - `GET /admin/orders`, `POST /admin/orders/{id}/refund`
 

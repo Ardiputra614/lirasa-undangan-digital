@@ -37,6 +37,8 @@ type RedirectRequest struct {
 	CancelURL    string
 	NotifyURL    string
 	ExpiredHours int
+	// CardOnly: halaman bayar hanya menampilkan kartu kredit/debit (dipakai Midtrans untuk pembeli luar negeri).
+	CardOnly bool
 }
 
 type RedirectResult struct {

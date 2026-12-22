@@ -485,6 +485,83 @@ func (a *App) fakePay(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/app/bayar/"+t.ReferenceID, http.StatusSeeOther)
 }
 
+// ---------- Simulator Midtrans (MIDTRANS_MODE=fake) ----------
+
+var fakeMidtransTpl = template.Must(template.New("m").Parse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Simulator Midtrans</title>
+<style>body{margin:0;font-family:"DM Sans",system-ui,sans-serif;background:#EEF1F5;color:#1c2430}.w{max-width:420px;margin:0 auto;padding:24px}
+.c{background:#fff;border:1px solid #d6dbe3;border-radius:8px;padding:20px;margin-top:12px}.b{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6b7686}
+h1{font-size:18px;margin:0 0 4px}.amt{font-size:32px;font-weight:700;margin:8px 0}
+button{width:100%;height:48px;border:0;border-radius:6px;background:#0b63ce;color:#fff;font:inherit;font-weight:600;font-size:15px;margin-top:8px;cursor:pointer}
+button.s{background:#fff;color:#1c2430;border:1px solid #d6dbe3}.n{font-size:12px;color:#6b7686;margin-top:12px;line-height:18px}</style></head>
+<body><div class="w"><div class="b">Sandbox · simulator lokal</div><h1>Midtrans Snap</h1>
+<div class="c"><div class="b">Order {{.ReferenceID}}</div><div class="amt">Rp{{.AmountFmt}}</div>
+<form method="post"><button name="act" value="settlement">Simulasikan bayar berhasil</button><button class="s" name="act" value="pending">Simulasikan pending</button><button class="s" name="act" value="expire">Simulasikan kedaluwarsa</button></form>
+<p class="n">Halaman ini hanya ada di mode MIDTRANS_MODE=fake. Tombol di atas mengubah status lalu mengirim notifikasi bertanda tangan ke /api/v1/webhooks/midtrans. Backend tetap mengecek ulang lewat GET Status.</p></div></div></body></html>`))
+
+func (a *App) fakeMidtransPage(w http.ResponseWriter, r *http.Request) {
+	ref := r.PathValue("ref")
+	amt, ok := a.FakeMidtrans.Created(ref)
+	if !ok {
+		a.notFound(w)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = fakeMidtransTpl.Execute(w, map[string]any{"ReferenceID": ref, "AmountFmt": rupiah(amt)})
+}
+
+func (a *App) fakeMidtransPay(w http.ResponseWriter, r *http.Request) {
+	ref := r.PathValue("ref")
+	if _, ok := a.FakeMidtrans.Created(ref); !ok {
+		a.notFound(w)
+		return
+	}
+	act := r.FormValue("act")
+	if act != "expire" && act != "pending" {
+		act = "settlement"
+	}
+	fraud := ""
+	if act == "settlement" {
+		fraud = "accept"
+	}
+	n := a.FakeMidtrans.SetStatus(ref, act, fraud)
+	raw, _ := json.Marshal(n)
+	if _, err := a.Pay.HandleMidtransNotification(r.Context(), raw); err != nil {
+		a.Log.Error("fake notifikasi midtrans", "err", err)
+	}
+	http.Redirect(w, r, "/app/bayar/"+ref+"?order_id="+ref, http.StatusSeeOther)
+}
+
+// ---------- Simulator Tripay (TRIPAY_MODE=fake) ----------
+
+func (a *App) fakeTripayPage(w http.ResponseWriter, r *http.Request) {
+	t, ok := a.FakeTripay.Get(r.PathValue("ref"))
+	if !ok {
+		a.notFound(w)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// Tampilan sama dengan simulator iPaymu: tombol bayar dan kedaluwarsa mengirim callback bertanda tangan.
+	_ = fakeTpl.Execute(w, map[string]any{"ReferenceID": t.MerchantRef, "AmountFmt": rupiah(t.Amount), "StatusDesc": "Tripay " + t.Status})
+}
+
+func (a *App) fakeTripayPay(w http.ResponseWriter, r *http.Request) {
+	ref := r.PathValue("ref")
+	t, ok := a.FakeTripay.Get(ref)
+	if !ok {
+		a.notFound(w)
+		return
+	}
+	status := "PAID"
+	if r.FormValue("act") == "expire" {
+		status = "EXPIRED"
+	}
+	raw, sig := a.FakeTripay.SetStatus(ref, status)
+	if _, err := a.Pay.HandleTripayCallback(r.Context(), raw, sig, "payment_status"); err != nil {
+		a.Log.Error("fake callback tripay", "err", err)
+	}
+	http.Redirect(w, r, "/app/bayar/"+t.MerchantRef, http.StatusSeeOther)
+}
+
 // /dev/themes: ketiga tema dengan data contoh (Prompt 3).
 func (a *App) devThemes(w http.ResponseWriter, r *http.Request) {
 	if !a.Cfg.Dev() {
