@@ -56,9 +56,10 @@ ${m.noindex ? '<meta name="robots" content="noindex">' : ''}
 <meta property="og:url" content="${SITE}${m.path}"><meta property="og:image" content="${SITE}/og/undangan.png"><meta property="og:locale" content="id_ID">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="${FONTS}" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="${FONTS}" media="print" data-font>
 <noscript><link rel="stylesheet" href="${FONTS}"></noscript>
 <link rel="stylesheet" href="/web.css">
+<script src="/web.js" defer></script>
 ${ld}
 </head>
 <body class="${m.kelas ?? ''}">${html}</body>
@@ -77,7 +78,6 @@ function Nav() {
       <nav aria-label="Utama"><a href="/tema">Tema</a><a href="/harga">Harga</a><a href="/blog">Blog</a></nav>
       <a className="btn sm" href="/app/tema">Buat undangan</a>
       <div id="nav-user"><a className="login" href="/app/masuk">Masuk</a></div>
-      <script>{`(function(){var el=document.getElementById('nav-user');if(!el)return;fetch('/api/v1/me',{credentials:'include'}).then(function(r){if(r.ok){return r.json();}throw new Error('belum masuk');}).then(function(d){var u=d.user||{};var nm=u.name||u.email||'Pengguna';var role=u.role||'';var href=(role==='superadmin'||role==='admin')?'/app/admin':'/app/undanganku';var initial=nm.charAt(0).toUpperCase();var icon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';el.innerHTML='<a class="user-btn" href="'+href+'" aria-label="Akun '+nm+'" title="'+nm+' ('+role+')">'+initial+'</a><button type="button" class="logout-btn" aria-label="Keluar" title="Keluar">'+icon+'</button>';el.querySelector('.logout-btn').addEventListener('click',function(){var t=(document.cookie.split('; ').find(function(c){return c.indexOf('tg_csrf=')===0;})||'').slice(8);fetch('/api/v1/auth/logout',{method:'POST',credentials:'include',headers:{'X-CSRF-Token':t,'Content-Type':'application/json'},body:'{}'}).then(function(r){if(r.ok)location.reload();});});}).catch(function(){el.innerHTML='<a class="login" href="/app/masuk">Masuk</a>';});})()`}</script>
     </div></header>
   );
 }
@@ -220,6 +220,7 @@ async function main() {
   // Gambar pratinjau link undangan per tema (JPG 1200x630), dipakai server bila undangan belum punya foto cover.
   if (existsSync(join(ROOT, 'apps/web/public/og/tema'))) cpSync(join(ROOT, 'apps/web/public/og/tema'), join(OUT, 'og/tema'), { recursive: true });
   writeFileSync(join(OUT, 'web.css'), readFileSync(join(ROOT, 'apps/web/src/web.css'), 'utf8'));
+  writeFileSync(join(OUT, 'web.js'), readFileSync(join(ROOT, 'apps/web/src/web.js'), 'utf8'));
   const themes = await loadThemes();
   const pages: string[] = [];
 

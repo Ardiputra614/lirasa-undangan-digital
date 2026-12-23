@@ -61,3 +61,12 @@ Di panel ARVEDEPLOY, buat project dari repo ini:
 - Domain: `lirasa.arvepos.com`, lalu Buat HTTPS.
 
 Bila sebelumnya dipasang manual (systemd + nginx di atas), matikan dulu situs nginx manual untuk domain yang sama supaya tidak bentrok.
+
+# IP pengunjung (wajib untuk rate limit)
+Batas RSVP, login, dan lainnya dihitung per alamat IP pengunjung. Lirasa membacanya dari header `X-Real-IP`, dan hanya percaya bila koneksi datang dari server yang sama (`127.0.0.1`).
+- **ARVEDEPLOY**: nginx sudah mengirim header ini, tidak perlu diatur.
+- **nginx manual**: di blok `location /` harus ada `proxy_set_header X-Real-IP $remote_addr;`.
+- **Memakai Cloudflare di depan**: tambahkan `set_real_ip_from` untuk semua rentang IP Cloudflare dan `real_ip_header CF-Connecting-IP;` di nginx, supaya `$remote_addr` berisi IP pengunjung, bukan IP Cloudflare. Variabel `TRUST_CLOUDFLARE` sudah dihapus karena tidak pernah dipakai.
+
+# Migrasi 00015
+Kolom `users.session_version` ditambahkan otomatis saat start (`AUTO_MIGRATE=true`). Bila `AUTO_MIGRATE=false`, jalankan `make migrate` **sebelum** deploy, karena versi baru membaca kolom ini di setiap login.

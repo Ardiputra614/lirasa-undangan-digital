@@ -2,10 +2,13 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -66,7 +69,7 @@ func TestOTPBruteForceLocks(t *testing.T) {
 func TestSessionAndCSRF(t *testing.T) {
 	s := &Sessions{Secret: []byte("k"), Now: time.Now}
 	w := httptest.NewRecorder()
-	s.Issue(w, "user-1")
+	s.Issue(w, "user-1", 3)
 	r := httptest.NewRequest("POST", "/", nil)
 	var csrf string
 	for _, c := range w.Result().Cookies() {
@@ -99,7 +102,7 @@ func TestSessionAndCSRF(t *testing.T) {
 func TestClearMatchesIssueCookieAttributes(t *testing.T) {
 	s := &Sessions{Secret: []byte("rahasia-uji-rahasia-uji-rahasia!"), Secure: true, CookieDomain: "lirasa.arvepos.com", Now: time.Now}
 	issued := httptest.NewRecorder()
-	s.Issue(issued, "u1")
+	s.Issue(issued, "u1", 0)
 	cleared := httptest.NewRecorder()
 	s.Clear(cleared)
 	for _, ic := range issued.Result().Cookies() {
@@ -112,5 +115,24 @@ func TestClearMatchesIssueCookieAttributes(t *testing.T) {
 		if !found {
 			t.Fatalf("cookie %s (domain %q) tidak terhapus oleh Clear", ic.Name, ic.Domain)
 		}
+	}
+}
+
+func TestSessionVersion(t *testing.T) {
+	s := &Sessions{Secret: []byte("k"), Now: time.Now}
+	read := func(val string) (*Session, bool) {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.AddCookie(&http.Cookie{Name: SessionCookie, Value: val})
+		return s.Read(r)
+	}
+	w := httptest.NewRecorder()
+	s.Issue(w, "user-1", 7)
+	if sess, ok := read(w.Result().Cookies()[0].Value); !ok || sess.Version != 7 {
+		t.Fatalf("versi sesi tidak terbaca: %+v", sess)
+	}
+	// Cookie dari sebelum pembaruan (tanpa versi) dibaca sebagai versi 0.
+	old := "user-1|nonce|" + strconv.FormatInt(time.Now().Add(time.Minute).Unix(), 10)
+	if sess, ok := read(base64.RawURLEncoding.EncodeToString([]byte(old)) + "." + s.sign(old)); !ok || sess.Version != 0 {
+		t.Fatalf("cookie lama: %+v", sess)
 	}
 }

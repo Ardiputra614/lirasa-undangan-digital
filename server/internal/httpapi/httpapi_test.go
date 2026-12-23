@@ -63,7 +63,7 @@ func (a *App) as(t *testing.T, st *store.Memory, email, role string) *client {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
-	a.Sessions.Issue(w, u.ID)
+	a.Sessions.Issue(w, u.ID, u.SessionVersion)
 	c := &client{h: a.Handler(), cookies: w.Result().Cookies()}
 	for _, k := range c.cookies {
 		if k.Name == auth.CSRFCookie {

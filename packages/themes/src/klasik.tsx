@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 // Tiap layout memberi CSS module sendiri + dekorasi (judul, sudut panel, divider);
 // urutan & logika bagian sama: salam → mempelai → kisah → acara → galeri → info → RSVP → tanda kasih → penutup.
 import type { ReactNode } from 'react';
-import { jam, tanggal, tanggalPanjang, groupDigits, waktuLalu, type PageData } from '@lirasa/schema';
+import { httpsLink, jam, tanggal, tanggalPanjang, groupDigits, waktuLalu, type PageData } from '@lirasa/schema';
 import { Photo, openMap, saveCalendar, useCopy, useCountdown, useRSVP, type RSVPStatus } from './shared';
 
 /** Ornamen Klasik di Cloudinary (f_auto: AVIF/WebP sesuai browser, q_auto: kompresi otomatis). Server bisa menggantinya lewat ORNAMENT_BASE. */
@@ -138,7 +138,7 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
                 <p className={s.place}>{e.venue}</p>
                 <p className={s.addr}>{e.address}</p>
                 <div className={s.acts}>
-                  {e.maps_url && <button type="button" className={s.btn} onClick={() => openMap(e)}>Lihat Lokasi</button>}
+                  {httpsLink(e.maps_url) && <button type="button" className={s.btn} onClick={() => openMap(e)}>Lihat Lokasi</button>}
                   <button type="button" className={cx(s.btn, s.ghost)} onClick={() => saveCalendar(`${e.name} · ${title}`, e)}>Simpan Tanggal</button>
                 </div>
               </article>
@@ -181,7 +181,7 @@ export function KlasikBody({ data, s, d, editor, bodyRef }: { data: PageData; s:
                   {d.swatches && <div className={s.swatches} aria-hidden="true">{d.swatches.map((v) => <span key={v} style={{ background: v }} />)}</div>}
                 </div>
               </details>
-              {c.events.some((e) => e.maps_url) && (
+              {c.events.some((e) => httpsLink(e.maps_url)) && (
                 <details className={cx(s.panel, s.acc)}>
                   <summary>Lokasi &amp; Arah</summary>
                   <div className={s.accBody}><ul>{c.events.map((e) => <li key={e.id}><b>{e.name}:</b> {e.venue}, {e.address}</li>)}</ul></div>

@@ -58,6 +58,10 @@ func conformance(t *testing.T, s Store, mem bool) {
 	if got.PasswordHash != "$2a$04$baru" || !got.EmailVerified {
 		t.Fatalf("user: %+v", got)
 	}
+	must(s.BumpSession(ctx, u.ID), "bump sesi")
+	if got, _ = s.GetUser(ctx, u.ID); got.SessionVersion != 2 { // ganti kata sandi + logout
+		t.Fatalf("versi sesi: %d", got.SessionVersion)
+	}
 	must(s.SetUserRole(ctx, u.ID, domain.RoleAdmin), "role")
 	if _, err := s.ListUsers(ctx); err != nil {
 		t.Fatal(err)

@@ -230,9 +230,10 @@ type Sessions struct {
 }
 
 type Session struct {
-	UserID string
-	Nonce  string
-	Exp    time.Time
+	UserID  string
+	Nonce   string
+	Exp     time.Time
+	Version int // harus sama dengan domain.User.SessionVersion
 }
 
 func (s *Sessions) sign(v string) string {
@@ -244,12 +245,12 @@ func (s *Sessions) sign(v string) string {
 func (s *Sessions) CSRFFor(nonce string) string { return s.sign("csrf:" + nonce)[:32] }
 
 // Issue menulis cookie sesi (HttpOnly, SameSite=Lax) dan cookie CSRF (terbaca JS untuk double-submit).
-func (s *Sessions) Issue(w http.ResponseWriter, userID string) {
+func (s *Sessions) Issue(w http.ResponseWriter, userID string, version int) {
 	nb := make([]byte, 12)
 	_, _ = rand.Read(nb)
 	nonce := base64.RawURLEncoding.EncodeToString(nb)
 	exp := s.Now().Add(SessionTTL)
-	v := userID + "|" + nonce + "|" + strconv.FormatInt(exp.Unix(), 10)
+	v := userID + "|" + nonce + "|" + strconv.FormatInt(exp.Unix(), 10) + "|" + strconv.Itoa(version)
 	val := base64.RawURLEncoding.EncodeToString([]byte(v)) + "." + s.sign(v)
 	sc := http.Cookie{Name: SessionCookie, Value: val, Path: "/", HttpOnly: true, Secure: s.Secure, SameSite: http.SameSiteLaxMode, Expires: exp}
 	cc := http.Cookie{Name: CSRFCookie, Value: s.CSRFFor(nonce), Path: "/", Secure: s.Secure, SameSite: http.SameSiteLaxMode, Expires: exp}
@@ -289,14 +290,21 @@ func (s *Sessions) Read(r *http.Request) (*Session, bool) {
 		return nil, false
 	}
 	parts := strings.Split(string(raw), "|")
-	if len(parts) != 3 {
+	if len(parts) == 3 { // cookie sebelum ada versi sesi (paling lama 60 menit setelah deploy)
+		parts = append(parts, "0")
+	}
+	if len(parts) != 4 {
+		return nil, false
+	}
+	ver, err := strconv.Atoi(parts[3])
+	if err != nil {
 		return nil, false
 	}
 	exp, _ := strconv.ParseInt(parts[2], 10, 64)
 	if s.Now().Unix() > exp {
 		return nil, false
 	}
-	return &Session{UserID: parts[0], Nonce: parts[1], Exp: time.Unix(exp, 0)}, true
+	return &Session{UserID: parts[0], Nonce: parts[1], Exp: time.Unix(exp, 0), Version: ver}, true
 }
 
 // CheckCSRF: header X-CSRF-Token harus sama dengan turunan nonce sesi.

@@ -41,7 +41,7 @@ Tanpa `DATABASE_URL`, data disimpan di memori dan sudah berisi data contoh (hila
 | `admin@lirasa.test` | admin | `123456` |
 | `client@lirasa.test` | pelanggan | `123456` |
 
-Akun ini hanya ada di mode lokal (tanpa `DATABASE_URL`).
+Akun ini hanya ada di mode lokal (tanpa `DATABASE_URL`). Akun superadmin juga meminta kode masuk, yang di lokal tercetak di terminal.
 
 Kode verifikasi email tercetak di terminal selama SMTP belum diisi.
 
@@ -233,8 +233,16 @@ penerima ada di repo arve-agent: `docs/REPORT_INGEST.md`.
 
 - Kata sandi disimpan dengan **bcrypt** (cost 12), minimal 8 karakter, dan tidak pernah dikirim ke browser.
 - Kode email 6 digit: disimpan sebagai HMAC, berlaku 15 menit, sekali pakai, maksimal 5 kali salah.
-- Login, daftar, dan reset dibatasi per IP dan per email (rate limit), dengan respons yang sama untuk email terdaftar maupun tidak.
+- **Super Admin masuk dua langkah:** setelah kata sandi benar, kode 6 digit dikirim ke emailnya dan wajib diisi setiap kali masuk. Jadi SMTP harus hidup agar Super Admin bisa masuk.
+- Kata sandi akun baru ditetapkan saat **verifikasi**, oleh pemegang kode dari email. Orang yang mendaftarkan email milik orang lain tidak bisa menentukan kata sandinya.
+- Login, daftar, dan reset dibatasi per IP dan per email (rate limit), dengan respons yang sama untuk email terdaftar maupun tidak. Login: 30 per IP, 10 per IP + email, dan 100 per email dari semua alamat, per 15 menit, supaya orang lain tidak bisa mengunci akun Anda.
+- RSVP dan ucapan: 10 per 10 menit per alamat IP untuk satu undangan, 60 per alamat IP untuk semua undangan, dan 600 per undangan.
+- Alamat pengunjung diambil dari header `X-Real-IP`, hanya bila koneksi datang dari server sendiri (`127.0.0.1`, yaitu nginx). Lihat `docs/DEPLOY.md`.
+- Bila Redis bermasalah, batas percobaan pindah ke memori server, tidak mati.
+- Logout dan ganti kata sandi mematikan **semua sesi akun itu di semua perangkat** (kolom `users.session_version`, migrasi `00015`), jadi cookie yang dicuri tidak berlaku lagi.
 - Logout selalu menghapus cookie sesi dan CSRF (termasuk bila `COOKIE_DOMAIN` diisi, dan tanpa pemeriksaan CSRF).
+- CSP hanya mengizinkan skrip dari domain sendiri (`script-src 'self'`), tanpa skrip inline dan atribut `onclick`/`onload`. Skrip website ada di `apps/web/src/web.js`.
+- Link peta di undangan hanya menerima `https://`.
 - Sesi memakai cookie HttpOnly bertanda tangan + CSRF token. Nomor HP tamu dienkripsi AES-GCM.
 - Image Docker: distroless, non-root, tanpa shell.
 

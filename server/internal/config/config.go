@@ -47,7 +47,6 @@ type Config struct {
 	CFAPIToken        string
 	InternalToken     string
 	CookieDomain      string // domain untuk cookie sesi & CSRF (mis. lirasa.arvepos.com)
-	TrustCloudflare   bool // true hanya bila server hanya bisa diakses lewat Cloudflare
 	AdminEmails       []string
 	SuperadminEmails  []string
 	WebDist           string
@@ -129,7 +128,6 @@ func Load() Config {
 	loadDotEnv(".env", "../.env")
 	c := Config{
 		Addr:              listenAddr(),
-		TrustCloudflare:   parseBool(get("TRUST_CLOUDFLARE", "false")),
 		Env:               get("APP_ENV", "development"),
 		PublicURL:         strings.TrimRight(get("PUBLIC_URL", "http://localhost:8080"), "/"),
 		DatabaseURL:       get("DATABASE_URL", ""),

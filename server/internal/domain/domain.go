@@ -436,6 +436,8 @@ type User struct {
 	// PasswordHash (bcrypt) tidak pernah dikirim ke klien.
 	PasswordHash  string `json:"-"`
 	EmailVerified bool   `json:"email_verified"`
+	// SessionVersion: cookie sesi dengan versi lain ditolak. Naik saat logout dan ganti kata sandi.
+	SessionVersion int `json:"-"`
 }
 
 type Media struct {

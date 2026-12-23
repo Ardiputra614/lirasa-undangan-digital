@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { loadTheme, type ThemeProps } from '@lirasa/themes';
-import { SALAM_PRESETS, cloudinaryURL, focalPosition, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@lirasa/schema';
+import { SALAM_PRESETS, cloudinaryURL, focalPosition, httpsLink, type EventItem, type Gift, type InvitationContent, type PageData, type Photo } from '@lirasa/schema';
 import { api, ApiError, draftKeys, useThemes, type Inv } from '../api';
 import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, Textarea, cx, go, inputCls, useAuth } from '../ui';
 
@@ -154,7 +154,9 @@ export default function Editor({ id }: { id: string }) {
     }).catch((e) => setLoadErr((e as Error).message));
   }, [id]);
 
-  const payload = c ? { content: c, theme, palette, ...(slug !== inv?.slug && slug.length >= 3 ? { slug } : {}), indexable } : null;
+  // Link peta yang belum lengkap atau bukan https tidak ikut disimpan (server menolaknya), supaya isian lain tetap tersimpan.
+  const content = c && { ...c, events: c.events?.map((e) => ({ ...e, maps_url: httpsLink(e.maps_url) })) };
+  const payload = content ? { content, theme, palette, ...(slug !== inv?.slug && slug.length >= 3 ? { slug } : {}), indexable } : null;
   const save = useAutosave(inv, payload);
 
   if (loadErr) return <Shell><Notice tone="error">{loadErr}</Notice></Shell>;
@@ -261,7 +263,7 @@ export default function Editor({ id }: { id: string }) {
                       <Field label="Selesai (opsional)"><Input type="time" value={en.t} onChange={(x) => updEvent(i, { end: x.target.value ? joinISO(s.d, x.target.value, e.tz) : undefined })} /></Field>
                       <div className="sm:col-span-2"><Field label="Nama tempat"><Input value={e.venue} onChange={(x) => updEvent(i, { venue: x.target.value })} /></Field></div>
                       <div className="sm:col-span-2"><Field label="Alamat"><Input value={e.address} onChange={(x) => updEvent(i, { address: x.target.value })} /></Field></div>
-                      <div className="sm:col-span-2"><Field label="Link Google Maps"><Input value={e.maps_url ?? ''} onChange={(x) => updEvent(i, { maps_url: x.target.value })} /></Field></div>
+                      <div className="sm:col-span-2"><Field label="Link Google Maps" error={e.maps_url && !httpsLink(e.maps_url) ? 'Link harus diawali https://' : undefined}><Input value={e.maps_url ?? ''} onChange={(x) => updEvent(i, { maps_url: x.target.value })} /></Field></div>
                     </div>
                   </Card>
                 );

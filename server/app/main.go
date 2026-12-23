@@ -70,7 +70,7 @@ func Run() {
 			log.Error("redis", "err", err)
 			os.Exit(1)
 		}
-		limiter, kv, locker = ratelimit.Redis{C: rc}, rc, redisLock{rc}
+		limiter, kv, locker = ratelimit.Redis{C: rc, Fallback: ratelimit.NewMemory()}, rc, redisLock{rc}
 		log.Info("redis terhubung")
 	} else {
 		log.Warn("REDIS_URL kosong: rate limit & kode email memakai memori (cukup untuk 1 server)")

@@ -35,13 +35,24 @@ func TestCompressTextOnly(t *testing.T) {
 	}
 }
 
-func TestClientIPIgnoresSpoofedHeader(t *testing.T) {
-	r := httptest.NewRequest("GET", "/", nil)
-	r.RemoteAddr = "10.0.0.1:5"
-	r.Header.Set("CF-Connecting-IP", "1.2.3.4")
-	trustCF = false
-	if ip := clientIP(r); ip != "10.0.0.1" {
-		t.Fatal("header palsu dipercaya:", ip)
+func TestClientIP(t *testing.T) {
+	for _, c := range []struct{ remote, real, want string }{
+		{"127.0.0.1:5", "203.0.113.7", "203.0.113.7"},     // lewat nginx
+		{"[::1]:5", "2001:db8::7", "2001:db8::7"},         // nginx lewat IPv6
+		{"127.0.0.1:5", "", "127.0.0.1"},                  // tanpa header
+		{"127.0.0.1:5", "bukan-ip", "127.0.0.1"},          // header rusak
+		{"198.51.100.9:5", "203.0.113.7", "198.51.100.9"}, // langsung dari luar: header palsu diabaikan
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = c.remote
+		r.Header.Set("CF-Connecting-IP", "1.2.3.4")
+		r.Header.Set("X-Forwarded-For", "1.2.3.4")
+		if c.real != "" {
+			r.Header.Set("X-Real-IP", c.real)
+		}
+		if ip := clientIP(r); ip != c.want {
+			t.Errorf("%+v: dapat %s", c, ip)
+		}
 	}
 }
 
