@@ -24,10 +24,10 @@ async function loadThemes(): Promise<ThemeEntry[]> {
 }
 
 type Meta = { path: string; title: string; description: string; jsonld?: object[]; noindex?: boolean; kelas?: string };
-// Lirasa adalah produk ARVEPoS: hubungan induk ini membantu Google mengaitkan subdomain dengan arvepos.com.
-const ARVEPOS = { '@type': 'Organization', name: 'ARVEPoS', url: 'https://arvepos.com' };
-const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'Lirasa', alternateName: 'Lirasa by ARVEPoS', url: SITE, logo: `${SITE}/og/undangan.png`, parentOrganization: ARVEPOS };
-const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Lirasa', url: SITE, inLanguage: 'id-ID', publisher: ARVEPOS };
+// ARVESTAR adalah induk semua produk web. Tambahkan url-nya setelah arvestar.com online.
+const ARVESTAR = { '@type': 'Organization', name: 'ARVESTAR' };
+const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'Lirasa', alternateName: 'Lirasa by ARVESTAR', url: SITE, logo: `${SITE}/og/undangan.png`, parentOrganization: ARVESTAR };
+const website = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Lirasa', url: SITE, inLanguage: 'id-ID', publisher: ARVESTAR };
 const crumbs = (items: [string, string][]) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: SITE + path })) });
 
@@ -74,7 +74,7 @@ ${ld}
 function Nav() {
   return (
     <header className="nav"><div className="wrap">
-      <a href="/" className="brand">Lirasa<small>by ARVEPoS</small></a>
+      <a href="/" className="brand">Lirasa<small>by ARVESTAR</small></a>
       <nav aria-label="Utama"><a href="/tema">Tema</a><a href="/harga">Harga</a><a href="/blog">Blog</a></nav>
       <a className="btn sm" href="/app/tema">Buat undangan</a>
       <div id="nav-user"><a className="login" href="/app/masuk">Masuk</a></div>
@@ -84,12 +84,12 @@ function Nav() {
 function Footer({ themes }: { themes: ThemeEntry[] }) {
   return (
     <footer className="foot"><div className="wrap foot-grid">
-      <div><a href="/" className="brand">Lirasa<small>by ARVEPoS</small></a><p>Undangan digital dengan rasa editorial. Bayar sekali per acara, harga terbuka, privasi tamu terjaga.</p></div>
+      <div><a href="/" className="brand">Lirasa<small>by ARVESTAR</small></a><p>Undangan digital dengan rasa editorial. Bayar sekali per acara, harga terbuka, privasi tamu terjaga.</p></div>
       <div><b>Undangan</b><a href="/undangan-pernikahan-digital">Pernikahan</a></div>
       <div><b>Tema</b>{themes.slice(0, 6).map((t) => <a key={t.slug} href={`/tema/${t.slug}`}>{t.name}</a>)}</div>
       <div><b>Lirasa</b><a href="/harga">Harga</a><a href="/blog">Blog</a><a href="/app/masuk">Masuk</a></div>
       <div><b>Bantuan</b><a href="/kontak">Kontak</a><a href="/kebijakan-privasi">Kebijakan privasi</a><a href="/syarat-ketentuan">Syarat &amp; ketentuan</a><a href="/kebijakan-refund">Kebijakan refund</a></div>
-    </div><div className="wrap fine">© 2026 Lirasa by <a href="https://arvepos.com">ARVEPoS</a></div></footer>
+    </div><div className="wrap fine">© 2026 Lirasa by ARVESTAR</div></footer>
   );
 }
 const Num = ({ n, children }: { n: string; children: ReactNode }) => <p className="num"><span>{n === "—" ? "—" : `${n} —`}</span> {children}</p>;
@@ -166,9 +166,9 @@ const kontakBaris = [CONTACT.email && `Email: ${CONTACT.email}`, CONTACT.whatsap
 if (!kontakBaris.length) { console.warn('PERINGATAN: kontak di halaman /kontak belum diisi (apps/web/src/prerender.tsx, CONTACT)'); kontakBaris.push('Alamat kontak sedang disiapkan.'); }
 
 const DOCS: { path: string; h1: string; description: string; body: [string, string[]][] }[] = [
-  { path: '/kontak', h1: 'Kontak', description: 'Hubungi tim Lirasa by ARVEPoS untuk bantuan membuat undangan pernikahan digital, pertanyaan pembayaran, permintaan refund, atau penghapusan data Anda.',
+  { path: '/kontak', h1: 'Kontak', description: 'Hubungi tim Lirasa by ARVESTAR untuk bantuan membuat undangan pernikahan digital, pertanyaan pembayaran, permintaan refund, atau penghapusan data Anda.',
     body: [['Hubungi kami', kontakBaris], ['Sertakan saat menghubungi', ['Email akun Anda, alamat undangan, dan nomor order (diawali TDG-) bila soal pembayaran.']]] },
-  { path: '/kebijakan-privasi', h1: 'Kebijakan privasi', description: 'Kebijakan privasi Lirasa by ARVEPoS: data apa yang kami kumpulkan, untuk apa dipakai, pihak yang memprosesnya, berapa lama disimpan, dan apa saja hak Anda.',
+  { path: '/kebijakan-privasi', h1: 'Kebijakan privasi', description: 'Kebijakan privasi Lirasa by ARVESTAR: data apa yang kami kumpulkan, untuk apa dipakai, pihak yang memprosesnya, berapa lama disimpan, dan apa saja hak Anda.',
     body: [
       ['Data yang kami kumpulkan', ['Akun: nama, email, dan kata sandi yang disimpan dalam bentuk hash.', 'Undangan: nama mempelai dan orang tua, jadwal, lokasi, foto, dan nomor rekening yang Anda isikan.', 'Tamu: nama, nomor WhatsApp (disimpan terenkripsi), konfirmasi kehadiran, dan ucapan.', 'Teknis: cookie sesi untuk menjaga Anda tetap masuk dan catatan akses untuk keamanan.']],
       ['Tujuan', ['Data dipakai untuk menampilkan undangan, memproses pembayaran, mengirim kode verifikasi, dan mencegah penyalahgunaan. Kami tidak menjual data Anda.']],
@@ -176,17 +176,17 @@ const DOCS: { path: string; h1: string; description: string; body: [string, stri
       ['Penyimpanan', ['Setelah masa aktif habis, data undangan dan tamu dihapus 90 hari kemudian. Halaman undangan tidak diindeks mesin pencari kecuali Anda mengaktifkannya.']],
       ['Hak Anda', ['Sesuai UU PDP No. 27/2022, Anda dapat meminta salinan, perbaikan, atau penghapusan data lewat halaman Kontak. Saat memasukkan data tamu, pastikan Anda sudah mendapat persetujuan mereka.']],
     ] },
-  { path: '/syarat-ketentuan', h1: 'Syarat dan ketentuan', description: 'Syarat dan ketentuan layanan Lirasa by ARVEPoS: akun, paket sekali bayar, kuota nama tamu, masa aktif undangan, isi yang dilarang, dan tanggung jawab.',
+  { path: '/syarat-ketentuan', h1: 'Syarat dan ketentuan', description: 'Syarat dan ketentuan layanan Lirasa by ARVESTAR: akun, paket sekali bayar, kuota nama tamu, masa aktif undangan, isi yang dilarang, dan tanggung jawab.',
     body: [
       ['Kredit gambar', ['Gunungan pada tema Kawung Emas diolah dari foto koleksi Tropenmuseum (TMnr 2267-176) di Wikimedia Commons, lisensi CC BY-SA 3.0; hasil olahannya tersedia dengan lisensi yang sama.']],
-      ['Layanan', ['Lirasa by ARVEPoS menyediakan undangan pernikahan digital. Dengan memakai layanan ini, Anda menyetujui ketentuan berikut.']],
+      ['Layanan', ['Lirasa by ARVESTAR menyediakan undangan pernikahan digital. Dengan memakai layanan ini, Anda menyetujui ketentuan berikut.']],
       ['Akun', ['Anda bertanggung jawab menjaga kerahasiaan kata sandi dan seluruh aktivitas di akun Anda.']],
       ['Paket dan pembayaran', ['Bayar sekali per undangan lewat Midtrans, Tripay, atau iPaymu. Batas foto, rekening, sesi acara, dan kuota link nama mengikuti paket yang dibeli. Undangan aktif setelah pembayaran terverifikasi.']],
       ['Masa aktif', ['Undangan aktif sampai 3 bulan setelah acara terakhir, paling cepat 3 bulan dan paling lama 12 bulan sejak pembayaran pertama.']],
       ['Isi undangan', ['Anda menjamin berhak memakai foto dan data yang diunggah. Dilarang memuat penipuan, pornografi, ujaran kebencian, atau melanggar hukum. Kami dapat menonaktifkan undangan yang melanggar.']],
       ['Batas tanggung jawab', ['Kami berusaha menjaga layanan selalu tersedia, tetapi gangguan jaringan atau pihak ketiga dapat terjadi. Tanggung jawab kami paling banyak sebesar biaya yang Anda bayarkan.']],
     ] },
-  { path: '/kebijakan-refund', h1: 'Kebijakan refund', description: 'Kebijakan refund Lirasa by ARVEPoS: uang kembali penuh dalam 7 hari bila undangan belum dibuka lebih dari 20 tamu, beserta cara lengkap mengajukannya.',
+  { path: '/kebijakan-refund', h1: 'Kebijakan refund', description: 'Kebijakan refund Lirasa by ARVESTAR: uang kembali penuh dalam 7 hari bila undangan belum dibuka lebih dari 20 tamu, beserta cara lengkap mengajukannya.',
     body: [
       ['Syarat uang kembali', ['Refund penuh diberikan bila diajukan paling lambat 7 hari setelah pembayaran dan undangan belum dibuka oleh lebih dari 20 tamu unik.']],
       ['Cara mengajukan', ['Hubungi kami lewat halaman Kontak dengan menyertakan nomor order. Setelah refund disetujui, undangan kembali menjadi draft.']],
