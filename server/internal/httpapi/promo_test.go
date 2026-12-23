@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -48,7 +49,7 @@ func TestAdminPromoCRUDAndCheck(t *testing.T) {
 		t.Fatalf("promo nonaktif harus ditolak: %d %s", w.Code, w.Body)
 	}
 	for i := 0; i < 3; i++ {
-		_ = st.ConsumePromo(t.Context(), "NIKAH10")
+		_ = st.ConsumePromo(context.Background(), "NIKAH10")
 	}
 	if w := sup.do("PUT", "/api/v1/admin/promos/NIKAH10", `{"kind":"percent","value":10,"quota":2,"active":true}`); w.Code != 422 {
 		t.Fatalf("kuota di bawah pemakaian harus 422: %d %s", w.Code, w.Body)

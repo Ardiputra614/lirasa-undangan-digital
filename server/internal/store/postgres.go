@@ -68,11 +68,11 @@ func nullStr(s string) any {
 
 // ---------- Users ----------
 
-const userCols = `id::text, COALESCE(email,''), COALESCE(phone,''), name, role::text, created_at, password_hash, email_verified`
+const userCols = `id::text, COALESCE(email,''), COALESCE(phone,''), name, role::text, created_at, password_hash, email_verified, session_version`
 
 func scanUser(r pgx.Row) (*domain.User, error) {
 	u := &domain.User{}
-	err := r.Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &u.Role, &u.CreatedAt, &u.PasswordHash, &u.EmailVerified)
+	err := r.Scan(&u.ID, &u.Email, &u.Phone, &u.Name, &u.Role, &u.CreatedAt, &u.PasswordHash, &u.EmailVerified, &u.SessionVersion)
 	return u, mapErr(err)
 }
 
@@ -85,7 +85,12 @@ func (s *Postgres) CreateUser(ctx context.Context, u *domain.User) error {
 }
 
 func (s *Postgres) SetUserPassword(ctx context.Context, id, hash string) error {
-	_, err := s.P.Exec(ctx, `UPDATE users SET password_hash=$2 WHERE id=$1`, id, hash)
+	_, err := s.P.Exec(ctx, `UPDATE users SET password_hash=$2, session_version=session_version+1 WHERE id=$1`, id, hash)
+	return mapErr(err)
+}
+
+func (s *Postgres) BumpSession(ctx context.Context, id string) error {
+	_, err := s.P.Exec(ctx, `UPDATE users SET session_version=session_version+1 WHERE id=$1`, id)
 	return mapErr(err)
 }
 

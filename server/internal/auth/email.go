@@ -128,8 +128,11 @@ func (e *EmailCode) Send(ctx context.Context, purpose, email string) error {
 		return err
 	}
 	subject, why := "Kode verifikasi Lirasa", "memverifikasi email Anda"
-	if purpose == "reset" {
+	switch purpose {
+	case "reset":
 		subject, why = "Kode reset kata sandi Lirasa", "mengganti kata sandi akun Anda"
+	case "login":
+		subject, why = "Kode masuk Lirasa", "masuk sebagai Super Admin. Kata sandi Anda baru saja dimasukkan dengan benar; bila itu bukan Anda, segera ganti kata sandi"
 	}
 	body := fmt.Sprintf("Kode Anda: %s\n\nMasukkan kode ini untuk %s. Berlaku 15 menit.\nJangan berikan kode ini kepada siapa pun, termasuk yang mengaku dari Lirasa.\n\nBila Anda tidak meminta kode ini, abaikan email ini.\n\n— Lirasa", code, why)
 	return e.Mailer.Send(ctx, email, subject, body)

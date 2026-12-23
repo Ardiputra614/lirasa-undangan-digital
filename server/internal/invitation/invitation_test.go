@@ -2,6 +2,7 @@ package invitation
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -179,5 +180,21 @@ func TestWAMessage(t *testing.T) {
 	m := WAMessage("", "Bapak Andi", "https://tandang.id/raka-sekar?to=abc", "Raka & Sekar")
 	if !strings.Contains(m, "Bapak Andi") || !strings.Contains(m, "?to=abc") || strings.Contains(m, "{") {
 		t.Fatal(m)
+	}
+}
+
+func TestMapsLinkOnlyHTTPS(t *testing.T) {
+	for link, ok := range map[string]bool{
+		"": true, "https://maps.app.goo.gl/abc": true, "http://maps.google.com": false, "javascript:alert(1)": false,
+		"JavaScript:alert(1)": false, "data:text/html,x": false, "//contoh.id": false, "https://": false,
+	} {
+		raw, _ := json.Marshal(Content{Events: []Event{{Name: "Akad", Start: "2027-02-13T08:00:00+07:00", MapsURL: link}}})
+		if _, err := ValidateContent(raw, domain.PkgCoba); (err == nil) != ok {
+			t.Errorf("%q: %v", link, err)
+		}
+		c := Content{Events: []Event{{MapsURL: link}}}
+		if c.DropUnsafeLinks(); (c.Events[0].MapsURL == link) != ok {
+			t.Errorf("%q masih tampil di halaman publik", link)
+		}
 	}
 }

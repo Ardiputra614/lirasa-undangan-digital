@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ApiError, api } from '../api';
 import { Button, Field, Input, Notice, Wordmark, go, useAuth } from '../ui';
 
-type Step = 'masuk' | 'daftar' | 'verifikasi' | 'lupa' | 'reset';
+type Step = 'masuk' | 'kode' | 'daftar' | 'verifikasi' | 'lupa' | 'reset';
 
 export default function Login() {
   const { refresh } = useAuth();
@@ -39,7 +39,7 @@ export default function Login() {
   );
   const codeField = <Field label="Kode 6 digit dari email"><Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="font-mono tracking-[.4em] text-lg text-center" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required /></Field>;
 
-  const title: Record<Step, string> = { masuk: 'Masuk ke Lirasa', daftar: 'Buat akun', verifikasi: 'Verifikasi email', lupa: 'Lupa kata sandi', reset: 'Kata sandi baru' };
+  const title: Record<Step, string> = { masuk: 'Masuk ke Lirasa', kode: 'Kode masuk', daftar: 'Buat akun', verifikasi: 'Verifikasi email', lupa: 'Lupa kata sandi', reset: 'Kata sandi baru' };
 
   return (
     <div className="min-h-screen grid md:grid-cols-[1fr_520px]">
@@ -64,10 +64,21 @@ export default function Login() {
         {info && <div className="mb-5"><Notice tone="ok">{info}</Notice></div>}
 
         {step === 'masuk' && (
-          <form onSubmit={run(async () => { await api('POST', '/auth/login', { email, password }); await done(); })} className="space-y-5">
+          <form onSubmit={run(async () => {
+            const r = await api<{ next?: string; message?: string }>('POST', '/auth/login', { email, password });
+            if (r.next === 'code') to('kode', r.message); else await done();
+          })} className="space-y-5">
             {emailField}{pwField('Kata sandi', 'current-password')}
             <Button variant="primary" className="w-full" disabled={busy || !emailOk || !password}>{busy ? 'Memeriksa…' : 'Masuk'}</Button>
             <Button variant="text" type="button" onClick={() => to('lupa')}>Lupa kata sandi?</Button>
+          </form>
+        )}
+        {step === 'kode' && (
+          <form onSubmit={run(async () => { await api('POST', '/auth/login', { email, password, code }); await done(); })} className="space-y-5">
+            <p className="text-sm text-muted">Akun Super Admin perlu kode dari email <b className="text-ink">{email}</b>. Cek juga folder Spam. Berlaku 15 menit.</p>
+            {codeField}
+            <Button variant="primary" className="w-full" disabled={busy || code.length !== 6}>Masuk</Button>
+            <Button variant="text" type="button" onClick={() => to('masuk')}>Kembali</Button>
           </form>
         )}
         {step === 'daftar' && (
@@ -78,7 +89,7 @@ export default function Login() {
           </form>
         )}
         {step === 'verifikasi' && (
-          <form onSubmit={run(async () => { await api('POST', '/auth/verify', { email, code }); await done(); })} className="space-y-5">
+          <form onSubmit={run(async () => { await api('POST', '/auth/verify', { email, code, password }); await done(); })} className="space-y-5">
             <p className="text-sm text-muted">Kode dikirim ke <b className="text-ink">{email}</b>. Cek juga folder Spam. Berlaku 15 menit.</p>
             {codeField}
             <Button variant="primary" className="w-full" disabled={busy || code.length !== 6}>Verifikasi & masuk</Button>

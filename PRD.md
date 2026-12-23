@@ -168,7 +168,7 @@ MVP hanya berisi fitur yang dibutuhkan agar pasangan bisa membeli, membagikan, d
 **US-04 — RSVP.** Sebagai tamu, saya ingin konfirmasi kehadiran dalam satu layar tanpa mendaftar.
 
 - Form berisi hadir/tidak/ragu, jumlah orang (dibatasi kuota), dan ucapan opsional.
-- Dilindungi rate limit per IP dan Cloudflare Turnstile tanpa captcha yang mengganggu.
+- Dilindungi rate limit per pengunjung per undangan dan Cloudflare Turnstile tanpa captcha yang mengganggu.
 - Tamu dengan link personal bisa mengubah jawabannya. Pasangan melihat hasilnya langsung di dashboard.
 
 **US-05 — Membayar.** Sebagai pasangan, saya ingin bayar dengan QRIS dan undangan langsung aktif.
@@ -302,7 +302,7 @@ Titik paling rawan adalah lonjakan traffic: satu undangan bisa dibuka 500 tamu d
 | Performa undangan | TTFB di bawah 200 ms dari cache Cloudflare. JS per tema di bawah 250 KB gzip. Cover di bawah 120 KB (AVIF). Cache di-purge per slug saat konten diubah |
 | Kapasitas | 1 VPS 4 vCPU / 8 GB menangani 300 RPS API. Lonjakan undangan ditanggung CDN. Postgres di-backup otomatis setiap hari dengan retensi 14 hari dan point-in-time recovery |
 | Ketersediaan | 99,5% per bulan. Hari H acara adalah momen kritis, jadi status halaman undangan dipantau dengan uptime check setiap 1 menit |
-| Keamanan | Sesi lewat cookie `HttpOnly` + `SameSite=Lax`, CSRF token, password tidak dipakai (Google/OTP). Callback pembayaran diverifikasi ulang dan idempoten. Upload dibatasi tipe dan ukuran lewat upload preset Cloudinary, metadata EXIF (lokasi GPS) dihapus saat delivery, dan aset Cloudinary ikut dihapus saat data undangan dihapus |
+| Keamanan | Sesi lewat cookie `HttpOnly` + `SameSite=Lax`, CSRF token, login email + kata sandi (bcrypt) dengan verifikasi kode email, kode email wajib untuk Super Admin, logout dan ganti kata sandi mematikan semua sesi. Callback pembayaran diverifikasi ulang dan idempoten. Upload dibatasi tipe dan ukuran lewat upload preset Cloudinary, metadata EXIF (lokasi GPS) dihapus saat delivery, dan aset Cloudinary ikut dihapus saat data undangan dihapus |
 | Anti-spam | Rate limit per IP dan per undangan di Redis, Cloudflare Turnstile di RSVP/ucapan, filter kata kasar, moderasi oleh pemilik |
 | Privasi (UU PDP No. 27/2022) | Kebijakan privasi dan persetujuan saat impor kontak. Nomor tamu dienkripsi at-rest. Data dihapus 90 hari setelah undangan kedaluwarsa. Tersedia tombol "hapus semua data saya" |
 | Aksesibilitas | Kontras teks minimal 4.5:1 (cek per varian palet), semua kontrol bisa diakses keyboard, teks alternatif foto, tombol musik selalu terlihat |

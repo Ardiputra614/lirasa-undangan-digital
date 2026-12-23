@@ -102,6 +102,15 @@ export function waktuLalu(iso: string, now = Date.now()): string {
   return `${Math.floor(s / 86400)} hari lalu`;
 }
 
+/** Link luar yang aman: hanya https://. "maps.app.goo.gl/x" dan http:// dilengkapi jadi https://; selain itu undefined. */
+export function httpsLink(v?: string): string | undefined {
+  let s = (v ?? '').trim();
+  if (!s) return undefined;
+  if (/^http:\/\//i.test(s)) s = 'https://' + s.slice(7);
+  else if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+  try { const u = new URL(s); return u.protocol === 'https:' && u.hostname.includes('.') ? s : undefined; } catch { return undefined; }
+}
+
 export function cloudinaryURL(cloud: string, p: Photo, w: number): string | undefined {
   if (p.url) return p.url;
   if (!p.public_id) return undefined;

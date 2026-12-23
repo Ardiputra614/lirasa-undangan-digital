@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject, type ReactNode } from 'react';
-import { cloudinaryURL, focalPosition, icsFor, type EventItem, type PageData, type Photo as PhotoT } from '@lirasa/schema';
+import { cloudinaryURL, focalPosition, httpsLink, icsFor, type EventItem, type PageData, type Photo as PhotoT } from '@lirasa/schema';
 import './shared.css';
 import './ornaments.css';
 
@@ -116,7 +116,8 @@ export function saveCalendar(title: string, e: EventItem) {
 }
 
 export function openMap(e?: EventItem) {
-  if (e?.maps_url) window.open(e.maps_url, '_blank', 'noopener');
+  const url = httpsLink(e?.maps_url);
+  if (url) window.open(url, '_blank', 'noopener');
 }
 
 export type RSVPStatus = 'hadir' | 'tidak' | 'ragu';

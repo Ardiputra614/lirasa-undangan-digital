@@ -6,7 +6,7 @@
 - [ ] Backup: Neon point-in-time restore aktif (plan berbayar, history retention ≥ 14 hari). Tambahan: job harian `pg_dump` ke object storage dengan retensi 14 hari.
 - [ ] Uji restore dari backup ke branch Neon baru, minimal sekali sebelum launch.
 - [ ] Redis dengan AOF untuk rate limit, OTP, dan lock job.
-- [ ] Set `TRUST_CLOUDFLARE=true` dan tutup akses langsung ke origin (kalau tidak diset, semua pengunjung berbagi satu rate limit).
+- [ ] nginx mengirim `X-Real-IP $remote_addr` ke Lirasa (ARVEDEPLOY sudah). Tanpa itu semua pengunjung berbagi satu rate limit. Bila memakai Cloudflare, atur juga `real_ip` di nginx (`docs/DEPLOY.md`).
 - [ ] Cloudflare di depan: cache halaman `/{slug}` (menghormati `s-maxage`), bypass untuk `?to=`, `/app`, `/api`. Token API purge disimpan di `CLOUDFLARE_API_TOKEN`.
 - [ ] Cloudflare Turnstile site key dipasang di form RSVP, secret di `TURNSTILE_SECRET`.
 

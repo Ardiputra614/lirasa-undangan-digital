@@ -98,6 +98,18 @@ func (m *Memory) SetUserPassword(_ context.Context, id, hash string) error {
 		return ErrNotFound
 	}
 	u.PasswordHash = hash
+	u.SessionVersion++
+	return nil
+}
+
+func (m *Memory) BumpSession(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[id]
+	if !ok {
+		return ErrNotFound
+	}
+	u.SessionVersion++
 	return nil
 }
 

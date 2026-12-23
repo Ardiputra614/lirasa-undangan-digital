@@ -35,12 +35,26 @@ func (a *App) roleFor(email string) string {
 	return domain.RoleCustomer
 }
 
+// loginPerEmail: batas masuk per email dari semua alamat IP. Longgar, supaya orang lain tidak bisa mengunci
+// akun dengan sengaja salah kata sandi; tebakan dari satu alamat tetap berhenti di batas per IP + email.
+const loginPerEmail = 100
+
 // limit: per IP dan per email. false = sudah menulis 429.
+// Untuk login, perEmail berlaku per IP + email. Jenis lain (kirim dan cek kode) tetap ketat per email,
+// karena melindungi kotak masuk dari banjir email dan kode 6 digit dari tebakan.
 func (a *App) authLimit(w http.ResponseWriter, r *http.Request, kind, email string, perEmail int) bool {
 	if ok, retry, _ := a.Limiter.Allow("auth:"+kind+":ip:"+clientIP(r), 30, 15*time.Minute); !ok {
 		w.Header().Set("Retry-After", itoa(int(retry.Seconds())+1))
 		writeErr(w, 429, "terlalu banyak percobaan, coba lagi beberapa menit lagi")
 		return false
+	}
+	if email != "" && kind == "login" {
+		if ok, retry, _ := a.Limiter.Allow("auth:login:ipem:"+clientIP(r)+":"+email, perEmail, 15*time.Minute); !ok {
+			w.Header().Set("Retry-After", itoa(int(retry.Seconds())+1))
+			writeErr(w, 429, "terlalu banyak percobaan untuk email ini, coba lagi nanti")
+			return false
+		}
+		perEmail = loginPerEmail
 	}
 	if email != "" {
 		if ok, retry, _ := a.Limiter.Allow("auth:"+kind+":em:"+email, perEmail, 15*time.Minute); !ok {
@@ -105,11 +119,9 @@ func (a *App) authRegister(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.fail(w, err)
 		return
-	case !u.EmailVerified: // daftar ulang sebelum verifikasi: kata sandi diperbarui
-		if err := a.Store.SetUserPassword(ctx, u.ID, hash); err != nil {
-			a.fail(w, err)
-			return
-		}
+	case !u.EmailVerified:
+		// Daftar ulang sebelum verifikasi: kata sandi TIDAK diubah di sini, karena pendaftar bisa siapa saja.
+		// Kata sandi yang berlaku ditentukan saat verifikasi, oleh orang yang memegang kode dari email.
 	default: // sudah terdaftar & terverifikasi: respons sama, tidak kirim apa pun
 		writeJSON(w, 200, map[string]string{"next": "verify", "message": "Bila email valid, kode verifikasi sudah dikirim."})
 		return
@@ -122,31 +134,66 @@ func (a *App) authRegister(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]string{"next": "verify", "message": "Kode verifikasi sudah dikirim ke email Anda."})
 }
 
-// POST /auth/verify {email,code} → email terverifikasi, langsung masuk.
+// POST /auth/verify {email,code,password} → email terverifikasi, langsung masuk.
+// Kata sandi akun diambil dari permintaan ini, bukan dari pendaftaran: orang yang mendaftarkan email milik
+// orang lain tidak pernah tahu kata sandi akhirnya.
 func (a *App) authVerify(w http.ResponseWriter, r *http.Request) {
 	in, email, ok := a.readCred(w, r)
 	if !ok || !a.authLimit(w, r, "verify", email, 10) {
 		return
 	}
-	if err := a.Codes.Check("verify", email, in.Code); err != nil {
+	if in.Password == "" { // halaman lama yang masih terbuka sejak sebelum pembaruan
+		writeErr(w, 422, "muat ulang halaman, lalu masuk lagi dengan email dan kata sandi Anda")
+		return
+	}
+	a.setPasswordWithCode(w, r, "verify", email, in)
+}
+
+// setPasswordWithCode: kode dari email membuktikan pemilik email, lalu kata sandi diganti dan pengguna langsung
+// masuk. Semua sesi lama mati (SetUserPassword menaikkan versi sesi).
+func (a *App) setPasswordWithCode(w http.ResponseWriter, r *http.Request, purpose, email string, in credIn) {
+	hash, err := auth.HashPassword(in.Password)
+	if err != nil {
 		writeErr(w, 422, err.Error())
 		return
 	}
-	u, err := a.Store.FindUser(r.Context(), email, "")
+	if err := a.Codes.Check(purpose, email, in.Code); err != nil {
+		writeErr(w, 422, err.Error())
+		return
+	}
+	ctx := r.Context()
+	u, err := a.Store.FindUser(ctx, email, "")
 	if err != nil {
 		a.fail(w, err)
 		return
 	}
-	if err := a.Store.SetEmailVerified(r.Context(), u.ID); err != nil {
+	if err := a.Store.SetUserPassword(ctx, u.ID, hash); err != nil {
 		a.fail(w, err)
 		return
 	}
-	u.EmailVerified = true
-	a.Sessions.Issue(w, u.ID)
+	if err := a.Store.SetEmailVerified(ctx, u.ID); err != nil {
+		a.fail(w, err)
+		return
+	}
+	if u, err = a.Store.GetUser(ctx, u.ID); err != nil { // versi sesi terbaru
+		a.fail(w, err)
+		return
+	}
+	a.Sessions.Issue(w, u.ID, u.SessionVersion)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
-// POST /auth/login {email,password}
+// sendLoginMail mengirim kode dari alur login, paling banyak 5 per 15 menit per email. Di atas itu kode
+// terakhir tetap berlaku dan tidak ada email baru.
+func (a *App) sendLoginMail(r *http.Request, purpose, email string) error {
+	if ok, _, _ := a.Limiter.Allow("auth:loginmail:"+purpose+":"+email, 5, 15*time.Minute); !ok {
+		return nil
+	}
+	return a.Codes.Send(r.Context(), purpose, email)
+}
+
+// POST /auth/login {email,password,code}. Super Admin: kata sandi benar tanpa code → kode dikirim ke email
+// dan respons {"next":"code"}; masuk setelah permintaan kedua dengan code yang benar.
 func (a *App) authLogin(w http.ResponseWriter, r *http.Request) {
 	in, email, ok := a.readCred(w, r)
 	if !ok || !a.authLimit(w, r, "login", email, 10) {
@@ -167,13 +214,28 @@ func (a *App) authLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !u.EmailVerified {
-		if err := a.Codes.Send(ctx, "verify", email); err != nil {
+		if err := a.sendLoginMail(r, "verify", email); err != nil {
 			a.Log.Error("kirim email verifikasi", "err", err)
 		}
 		writeJSON(w, 403, map[string]string{"error": auth.ErrNotVerified.Error(), "next": "verify"})
 		return
 	}
-	a.Sessions.Issue(w, u.ID)
+	if u.Role == domain.RoleSuperadmin {
+		if strings.TrimSpace(in.Code) == "" {
+			if err := a.sendLoginMail(r, "login", email); err != nil {
+				a.Log.Error("kirim kode masuk", "err", err)
+				writeErr(w, 502, "kode masuk gagal dikirim, coba lagi")
+				return
+			}
+			writeJSON(w, 200, map[string]string{"next": "code", "message": "Kode masuk sudah dikirim ke email Anda."})
+			return
+		}
+		if err := a.Codes.Check("login", email, in.Code); err != nil {
+			writeErr(w, 422, err.Error())
+			return
+		}
+	}
+	a.Sessions.Issue(w, u.ID, u.SessionVersion)
 	writeJSON(w, 200, map[string]any{"user": u})
 }
 
@@ -211,27 +273,5 @@ func (a *App) authReset(w http.ResponseWriter, r *http.Request) {
 	if !ok || !a.authLimit(w, r, "reset", email, 10) {
 		return
 	}
-	hash, err := auth.HashPassword(in.Password)
-	if err != nil {
-		writeErr(w, 422, err.Error())
-		return
-	}
-	if err := a.Codes.Check("reset", email, in.Code); err != nil {
-		writeErr(w, 422, err.Error())
-		return
-	}
-	ctx := r.Context()
-	u, err := a.Store.FindUser(ctx, email, "")
-	if err != nil {
-		a.fail(w, err)
-		return
-	}
-	if err := a.Store.SetUserPassword(ctx, u.ID, hash); err != nil {
-		a.fail(w, err)
-		return
-	}
-	_ = a.Store.SetEmailVerified(ctx, u.ID) // kode lewat email = bukti kepemilikan email
-	u.EmailVerified = true
-	a.Sessions.Issue(w, u.ID)
-	writeJSON(w, 200, map[string]any{"user": u})
+	a.setPasswordWithCode(w, r, "reset", email, in)
 }

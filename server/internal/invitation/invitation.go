@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -214,8 +215,27 @@ func ValidateContent(raw json.RawMessage, pkg domain.Package) (*Content, error) 
 		if _, err := time.Parse(time.RFC3339, e.Start); err != nil {
 			return nil, fmt.Errorf("waktu acara %q tidak valid", e.Name)
 		}
+		if e.MapsURL != "" && !SafeLink(e.MapsURL) {
+			return nil, fmt.Errorf("link Google Maps %q harus diawali https://", e.Name)
+		}
 	}
 	return &c, nil
+}
+
+// SafeLink: hanya https:// dengan nama host. Menolak javascript:, data:, http:, dan alamat relatif.
+func SafeLink(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && u.Scheme == "https" && u.Hostname() != ""
+}
+
+// DropUnsafeLinks mengosongkan link peta lama yang tersimpan sebelum aturan https:// berlaku.
+// Dipakai saat render halaman publik; data tersimpan tidak diubah.
+func (c *Content) DropUnsafeLinks() {
+	for i := range c.Events {
+		if !SafeLink(c.Events[i].MapsURL) {
+			c.Events[i].MapsURL = ""
+		}
+	}
 }
 
 // Clamp memotong isi halaman publik sesuai batas yang dibayar. Konten bisa diedit selama
@@ -502,7 +522,12 @@ func (s *Service) acceptsPublic(inv *domain.Invitation) error {
 }
 
 func (s *Service) guard(ctx context.Context, inv *domain.Invitation, kind, ip, captcha string) error {
-	if ok, _, _ := s.Limiter.Allow(kind+":ip:"+ip, 10, 10*time.Minute); !ok {
+	// Per pengunjung per undangan. Batas per IP lebih longgar karena tamu di satu WiFi atau
+	// satu operator seluler sering berbagi alamat IP.
+	if ok, _, _ := s.Limiter.Allow(kind+":ip:"+ip+":"+inv.ID, 10, 10*time.Minute); !ok {
+		return ErrRateLimited
+	}
+	if ok, _, _ := s.Limiter.Allow(kind+":ip:"+ip, 60, 10*time.Minute); !ok {
 		return ErrRateLimited
 	}
 	if ok, _, _ := s.Limiter.Allow(kind+":inv:"+inv.ID, 600, 10*time.Minute); !ok {

@@ -21,7 +21,8 @@ type Store interface {
 	FindUser(ctx context.Context, email, phone string) (*domain.User, error)
 	ListUsers(ctx context.Context) ([]domain.User, error)
 	SetUserRole(ctx context.Context, id, role string) error
-	SetUserPassword(ctx context.Context, id, hash string) error
+	SetUserPassword(ctx context.Context, id, hash string) error // juga mematikan semua sesi lama
+	BumpSession(ctx context.Context, id string) error           // mematikan semua sesi pengguna
 	SetEmailVerified(ctx context.Context, id string) error
 
 	// Registry tema

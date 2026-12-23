@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -52,7 +53,6 @@ type ctxKey int
 const userKey ctxKey = 1
 
 func (a *App) Handler() http.Handler {
-	trustCF = a.Cfg.TrustCloudflare
 	mux := http.NewServeMux()
 	a.routes(mux)
 	return a.recoverer(a.logger(a.securityHeaders(compress(mux))))
@@ -99,13 +99,17 @@ func (a *App) logger(next http.Handler) http.Handler {
 	})
 }
 
+// csp: skrip hanya dari domain sendiri, tanpa skrip inline dan atribut onclick/onload. Skrip baru di
+// website harus berupa file (lihat apps/web/src/web.js). Blok JSON (type application/json) tetap boleh.
+const csp = "script-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+
 func (a *App) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		// SAMEORIGIN: website dan editor menampilkan demo undangan lewat iframe sendiri.
 		h.Set("X-Frame-Options", "SAMEORIGIN")
-		h.Set("Content-Security-Policy", "frame-ancestors 'self'; base-uri 'self'; object-src 'none'")
+		h.Set("Content-Security-Policy", csp)
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("Permissions-Policy", "geolocation=(), camera=(), microphone=()")
 		if !a.Cfg.Dev() {
@@ -115,15 +119,18 @@ func (a *App) securityHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// trustCF: CF-Connecting-IP bisa dipalsukan siapa pun yang menembak server langsung.
-var trustCF bool
-
+// clientIP: alamat pengunjung untuk rate limit. X-Real-IP hanya dipercaya bila koneksinya datang dari
+// server ini sendiri (nginx di 127.0.0.1, yang selalu menimpa header itu). Dari alamat lain, header
+// diabaikan karena bisa dipalsukan. Di belakang Cloudflare: atur real_ip di nginx (docs/DEPLOY.md).
 func clientIP(r *http.Request) string {
-	// Disable CF header: we're behind Nginx proxy, not Cloudflare
-	// If behind Cloudflare, verify netblock first (199.27.128.0/21, etc.)
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if peer, err := netip.ParseAddr(host); err == nil && peer.Unmap().IsLoopback() {
+		if real, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Real-IP"))); err == nil {
+			return real.Unmap().WithZone("").String()
+		}
 	}
 	return host
 }
@@ -136,7 +143,8 @@ func (a *App) withUser(h http.HandlerFunc) http.HandlerFunc {
 				writeErr(w, http.StatusForbidden, "token CSRF tidak valid, muat ulang halaman")
 				return
 			}
-			if u, err := a.Store.GetUser(r.Context(), sess.UserID); err == nil {
+			// Versi sesi naik saat logout atau ganti kata sandi, jadi cookie lama (termasuk yang dicuri) mati.
+			if u, err := a.Store.GetUser(r.Context(), sess.UserID); err == nil && u.SessionVersion == sess.Version {
 				r = r.WithContext(context.WithValue(r.Context(), userKey, u))
 			}
 		}

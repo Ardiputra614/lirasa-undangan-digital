@@ -220,6 +220,7 @@ func (a *App) invitationPage(w http.ResponseWriter, r *http.Request, slug string
 	}
 	var c invitation.Content
 	_ = json.Unmarshal(inv.Content, &c)
+	c.DropUnsafeLinks()
 
 	// Privasi: noindex default kecuali pasangan memilih "tampilkan di Google" dan undangan aktif.
 	robots := "noindex, nofollow"
