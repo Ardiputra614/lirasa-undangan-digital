@@ -1,4 +1,4 @@
-# undangan-lirasa — Lirasa by ARVEPoS
+# undangan-lirasa — Lirasa by ARVESTAR
 
 Satu program Go: **API + website + dashboard + halaman undangan**. React di-compile lalu
 di-embed ke binary Go, jadi di server cukup **satu file** `undangan-lirasa`.
