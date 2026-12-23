@@ -84,6 +84,9 @@ func serveFS(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) bo
 func (a *App) root(w http.ResponseWriter, r *http.Request) {
 	p := path.Clean(r.URL.Path)
 	rel := strings.TrimPrefix(p, "/")
+	if (rel == "kontak" || rel == kontakHalaman) && a.serveKontak(w, r) {
+		return
+	}
 	try := []string{path.Join(rel, "index.html"), rel + ".html", rel}
 	if rel == "" {
 		try = []string{"index.html"}

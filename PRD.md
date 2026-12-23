@@ -150,7 +150,7 @@ MVP hanya berisi fitur yang dibutuhkan agar pasangan bisa membeli, membagikan, d
 
 **US-01 — Membuat undangan dari tema.** Sebagai pasangan, saya ingin memilih tema dan langsung melihat nama kami di dalamnya.
 
-- Klik "Pakai tema" langsung membuat draft tanpa perlu login terlebih dahulu. Login diminta saat menyimpan pertama kali.
+- Klik "Pakai tema" meminta daftar atau masuk dulu, lalu draft dengan tema itu langsung dibuat dan editor terbuka. Tema yang diklik tidak hilang selama proses daftar.
 - Setiap perubahan di form tampil di preview dalam waktu kurang dari 300 ms tanpa reload.
 - Autosave setiap 2 detik setelah berhenti mengetik. Jika jaringan putus, data disimpan di local dan disinkronkan ulang.
 

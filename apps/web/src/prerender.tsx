@@ -124,7 +124,7 @@ function PriceTable() {
           <p className="pval">{rupiah(p.price)}</p>
           <p className="ptag">{p.tagline}</p>
           <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-          <a className={p.popular ? 'btn' : 'btn ghost'} href="/app/tema">Pilih {p.name}</a>
+          <a className={p.popular ? 'btn' : 'btn ghost'} href={`/app/tema?paket=${p.code}`}>Pilih {p.name}</a>
         </article>
       ))}
     </div>
@@ -160,10 +160,8 @@ function ThemeGrid({ themes }: { themes: ThemeEntry[] }) {
 }
 
 // ---------- Kontak & halaman legal ----------
-// Isi kontak asli sebelum online (iPaymu memeriksanya saat verifikasi merchant).
-const CONTACT = { email: '', whatsapp: '', alamat: '' };
-const kontakBaris = [CONTACT.email && `Email: ${CONTACT.email}`, CONTACT.whatsapp && `WhatsApp: ${CONTACT.whatsapp}`, CONTACT.alamat && `Alamat: ${CONTACT.alamat}`].filter(Boolean) as string[];
-if (!kontakBaris.length) { console.warn('PERINGATAN: kontak di halaman /kontak belum diisi (apps/web/src/prerender.tsx, CONTACT)'); kontakBaris.push('Alamat kontak sedang disiapkan.'); }
+// Penanda: server menggantinya dengan kontak dari Admin > Pengaturan situs (server/internal/httpapi/kontak.go).
+const kontakBaris = ['Alamat kontak sedang disiapkan.'];
 
 const DOCS: { path: string; h1: string; description: string; body: [string, string[]][] }[] = [
   { path: '/kontak', h1: 'Kontak', description: 'Hubungi tim Lirasa by ARVEPoS untuk bantuan membuat undangan pernikahan digital, pertanyaan pembayaran, permintaan refund, atau penghapusan data Anda.',
@@ -253,7 +251,7 @@ async function main() {
         <Pemisah />
         <Num n="03">Cara kerja</Num>
         <ol className="steps">
-          <li><b>Pilih tema</b><span>Draft langsung dibuat, belum perlu daftar.</span></li>
+          <li><b>Pilih tema</b><span>Daftar gratis dengan email, draft langsung dibuat.</span></li>
           <li><b>Isi lima langkah</b><span>Mempelai, acara, foto, cerita, musik. Pratinjau berubah seketika.</span></li>
           <li><b>Bayar dengan QRIS</b><span>Aktif otomatis setelah pembayaran terverifikasi.</span></li>
           <li><b>Kirim ke tamu</b><span>Link personal "Kepada Yth." per tamu, langsung lewat WhatsApp.</span></li>

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { PACKAGES, RANK, rupiah } from '@lirasa/schema';
 import { api, payAgain, type Inv } from '../api';
-import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, cx, fmtDate, go, useAuth } from '../ui';
+import { Button, Card, Field, Input, Notice, Shell, Spinner, StatusBadge, cx, fmtDate, go, useAuth, paketPilihan } from '../ui';
 
 
 export function Checkout({ id }: { id: string }) {
   const { user } = useAuth();
   const [inv, setInv] = useState<Inv | null>(null);
-  const [pkg, setPkg] = useState('esensial');
+  // Paket yang diklik di halaman harga sudah terpilih di sini.
+  const [pkg, setPkg] = useState(() => PACKAGES.find((p) => p.price > 0 && p.code === paketPilihan.ambil())?.code ?? 'esensial');
   const [promo, setPromo] = useState('');
   const [promoRes, setPromoRes] = useState<{ discount: number; code: string } | null>(null);
   const [err, setErr] = useState('');

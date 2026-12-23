@@ -6,7 +6,7 @@ go run main.go -build-only
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o dist-vps/undangan-lirasa main.go
 ```
 Matikan server lokal di port 8080 sebelum build: build website mengambil daftar tema dari server tersebut.
-Isi `CONTACT` di `apps/web/src/prerender.tsx` sebelum build.
+Setelah online, isi kontak di Admin > Pengaturan situs (dipakai halaman `/kontak`).
 
 ## Yang diunggah
 Hanya isi folder `dist-vps/`: `undangan-lirasa`, `env.contoh`, `lirasa.service`, `nginx-lirasa.conf`.

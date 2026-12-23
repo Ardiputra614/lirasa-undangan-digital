@@ -64,7 +64,7 @@ sudo install -m 755 /tmp/undangan-lirasa /opt/lirasa/undangan-lirasa
 sudo systemctl restart lirasa
 ```
 
-Sebelum build, isi `CONTACT` di `apps/web/src/prerender.tsx` seperti di `docs/DEPLOY.md`, dan matikan server lokal di port 8080.
+Sebelum build, matikan server lokal di port 8080. Kontak diisi setelah online di Admin > Pengaturan situs (lihat `docs/DEPLOY.md`).
 
 ## 4. Verifikasi setelah rilis
 

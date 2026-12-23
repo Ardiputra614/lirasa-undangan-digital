@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { useEffect } from 'react';
-import { AuthProvider, usePath, useAuth, Spinner, go } from './ui';
+import { AuthProvider, usePath, useAuth, Spinner, go, setelahMasuk } from './ui';
 import Login from './pages/Login';
 import { Home, ThemePick } from './pages/Home';
 import Editor from './pages/Editor';
@@ -31,7 +31,7 @@ function Router() {
   if (loading) return <Spinner />;
 
   // Sudah masuk: halaman masuk tidak boleh diakses, arahkan ke beranda
-  if (a === 'masuk' && user) { go('/'); return null; }
+  if (a === 'masuk' && user) { go(setelahMasuk()); return null; }
 
   // Redirect ke login jika route butuh auth tapi belum login
   const authRequired = (['', 'undanganku', 'tamu', 'rsvp', 'paket', 'pesanan', 'admin'].includes(a) || a === 'edit');

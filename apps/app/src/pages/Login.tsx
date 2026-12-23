@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { ApiError, api } from '../api';
-import { Button, Field, Input, Notice, Wordmark, go, useAuth } from '../ui';
+import { Button, Field, Input, Notice, Wordmark, go, useAuth, setelahMasuk, temaPilihan } from '../ui';
 
 type Step = 'masuk' | 'kode' | 'daftar' | 'verifikasi' | 'lupa' | 'reset';
 
 export default function Login() {
   const { refresh } = useAuth();
-  const [step, setStep] = useState<Step>('masuk');
+  // Datang dari "Pakai tema ini": hampir pasti pengunjung baru, jadi langsung tab Daftar.
+  const [dariTema] = useState(() => temaPilihan.ambil() !== '');
+  const [step, setStep] = useState<Step>(dariTema ? 'daftar' : 'masuk');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -16,7 +18,7 @@ export default function Login() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const done = async () => { await refresh(); go('/'); };
+  const done = async () => { await refresh(); go(setelahMasuk()); };
   const to = (s: Step, msg = '') => { setStep(s); setErr(''); setInfo(msg); setCode(''); };
   const run = (fn: () => Promise<void>) => async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setBusy(true);
@@ -61,6 +63,7 @@ export default function Login() {
               className={`flex-1 h-9 rounded text-sm font-medium ${step === t ? 'bg-ink text-paper' : 'text-muted'}`}>{t === 'masuk' ? 'Masuk' : 'Daftar'}</button>)}
           </div>
         )}
+        {dariTema && (step === 'masuk' || step === 'daftar') && <p className="text-sm text-muted leading-6 mb-5">Tema pilihan Anda tersimpan. Daftar atau masuk, lalu langsung isi nama mempelai.</p>}
         {info && <div className="mb-5"><Notice tone="ok">{info}</Notice></div>}
 
         {step === 'masuk' && (

@@ -10,6 +10,18 @@ export function usePath() {
 }
 export const go = (p: string) => { history.pushState(null, '', '/app' + p); dispatchEvent(new PopStateEvent('popstate')); };
 
+// ---------- Pilihan pengunjung sebelum punya akun ----------
+// Tema & paket yang diklik di situs depan disimpan selama tab terbuka, supaya tidak hilang saat daftar atau masuk.
+const simpan = (k: string) => ({
+  ambil: () => { try { return sessionStorage.getItem(k) ?? ''; } catch { return ''; } },
+  isi: (v: string) => { try { sessionStorage.setItem(k, v); } catch { /* mode privat */ } },
+  hapus: () => { try { sessionStorage.removeItem(k); } catch { /* */ } },
+});
+export const temaPilihan = simpan('tg_tema');
+export const paketPilihan = simpan('tg_paket');
+/** Halaman setelah masuk: lanjut memakai tema yang tadi dipilih, atau beranda. */
+export const setelahMasuk = () => { const t = temaPilihan.ambil(); return t ? `/tema?pakai=${encodeURIComponent(t)}` : '/'; };
+
 // ---------- Sesi ----------
 type Ctx = { user: User | null; loading: boolean; refresh: () => Promise<void> };
 const AuthCtx = createContext<Ctx>({ user: null, loading: true, refresh: async () => {} });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, STATUS_LABEL, useThemes, type Inv } from '../api';
-import { Button, Card, Notice, Shell, Spinner, StatusBadge, fmtDate, go, useAuth } from '../ui';
+import { Button, Card, Notice, Shell, Spinner, StatusBadge, fmtDate, go, useAuth, temaPilihan, paketPilihan } from '../ui';
 
 export function Home() {
   const { user } = useAuth();
@@ -53,16 +53,25 @@ export function ThemePick() {
   const { user } = useAuth();
   const [err, setErr] = useState('');
   const pick = async (slug: string) => {
-    if (!user) { go('/masuk'); return; }
+    if (!user) { temaPilihan.isi(slug); go('/masuk'); return; }
+    temaPilihan.hapus();
+    // Buang ?pakai= dari riwayat supaya tombol Kembali tidak membuat draft kedua.
+    history.replaceState(null, '', '/app/tema');
     try {
       const inv = await api<Inv>('POST', '/invitations', { theme: slug });
       go(`/edit/${inv.id}`);
     } catch (e) { setErr((e as Error).message); }
   };
-  useEffect(() => { const t = new URLSearchParams(location.search).get('pakai'); if (t) pick(t); }, []);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const paket = q.get('paket');
+    if (paket) paketPilihan.isi(paket);
+    const t = q.get('pakai');
+    if (t) pick(t);
+  }, []);
   return (
     <Shell title="Pilih tema" crumbs={<a href="/app/">Undangan saya</a>}>
-      <p className="text-muted mb-6 max-w-xl">Draft dibuat langsung, tanpa perlu masuk. Anda diminta masuk saat menyimpan pertama kali.</p>
+      <p className="text-muted mb-6 max-w-xl">Gratis sampai Anda siap membayar. Daftar dengan email, lalu draft langsung dibuat.</p>
       {err && <Notice tone="error">{err}</Notice>}
       {!themes ? <Spinner /> : [...new Set(themes.map((t) => t.collection))].map((col) => (
         <section key={col} className="mb-10">
@@ -70,7 +79,7 @@ export function ThemePick() {
           <div className="grid md:grid-cols-3 gap-5">
             {themes.filter((t) => t.collection === col).map((t) => (
               <Card key={t.slug} className="overflow-hidden flex flex-col">
-                <iframe title={`Demo ${t.name}`} src={`/demo-${t.slug}`} loading="lazy" className="w-full h-[420px] border-0 border-b border-line bg-paper" />
+                <Pratinjau slug={t.slug} name={t.name} />
                 <div className="p-5 flex flex-col gap-3 flex-1">
                   <div className="flex items-start justify-between gap-3">
                     <div><p className="font-mono text-xs text-muted">{t.palettes.length} palet</p><h3 className="font-display text-[28px] leading-8">{t.name}</h3></div>
@@ -84,5 +93,19 @@ export function ThemePick() {
         </section>
       ))}
     </Shell>
+  );
+}
+
+// Gambar pratinjau (±30 KB) jauh lebih ringan daripada memuat undangan penuh per tema.
+// Tema baru dari panel admin yang belum punya gambar tetap tampil lewat iframe.
+function Pratinjau({ slug, name }: { slug: string; name: string }) {
+  const [adaGambar, setAdaGambar] = useState(true);
+  const cls = 'w-full h-[420px] border-0 border-b border-line bg-paper';
+  if (!adaGambar) return <iframe title={`Demo ${name}`} src={`/demo-${slug}`} loading="lazy" className={cls} />;
+  return (
+    <a href={`/demo-${slug}`} target="_blank" rel="noopener" title={`Buka demo ${name}`} className="block relative">
+      <img src={`/pratinjau/${slug}.webp`} alt={`Pratinjau tema ${name}`} width={480} height={1039} loading="lazy" decoding="async" onError={() => setAdaGambar(false)} className={`${cls} object-cover object-top`} />
+      <span className="absolute right-3 bottom-3 rounded-md bg-ink/80 text-paper text-xs font-medium px-3 py-1.5">Buka demo</span>
+    </a>
   );
 }
