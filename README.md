@@ -5,7 +5,7 @@ di-embed ke binary Go, jadi di server cukup **satu file** `undangan-lirasa`.
 
 | | |
 |---|---|
-| Backend | Go 1.23 (stdlib `net/http`), PostgreSQL/Neon (pgx), migrasi otomatis |
+| Backend | Go 1.26 (stdlib `net/http`), PostgreSQL/Neon (pgx), migrasi otomatis |
 | Frontend | React 19 + TypeScript (esbuild), Tailwind v4 di dashboard |
 | Login | Email + kata sandi (bcrypt), verifikasi kode lewat Gmail SMTP |
 | Gambar | Cloudinary (foto undangan & ornamen tema) |
@@ -15,7 +15,7 @@ di-embed ke binary Go, jadi di server cukup **satu file** `undangan-lirasa`.
 
 ## 1. Install pertama kali
 
-Butuh: **Go 1.23+** dan **Node.js 20+** (`go version`, `node -v`).
+Butuh: **Go 1.26+** dan **Node.js 20+** (`go version`, `node -v`).
 
 ```bash
 cd undangan-lirasa

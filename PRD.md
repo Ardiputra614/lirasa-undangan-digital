@@ -228,7 +228,7 @@ Keputusan kuncinya: React tidak dipakai sebagai satu SPA besar. Ada tiga fronten
 
 | Lapisan | Pilihan | Alasan |
 | --- | --- | --- |
-| API & server | Go 1.23+, router `chi`, `pgx` + `sqlc`, migrasi `goose` | Query bertipe tanpa ORM, satu binary, hemat RAM |
+| API & server | Go 1.26+, router `chi`, `pgx` + `sqlc`, migrasi `goose` | Query bertipe tanpa ORM, satu binary, hemat RAM |
 | Database | PostgreSQL 16 (konten tema di kolom JSONB) | Relasional untuk order/tamu, fleksibel untuk isi tema |
 | Cache & antrian | Redis + `asynq` | Rate limit, sesi, pengecekan ulang status bayar, pengingat, email/WA, hapus aset kedaluwarsa |
 | Gambar | Cloudinary: signed upload langsung dari browser, upload preset (batas tipe & ukuran), folder per undangan, transformasi `f_auto,q_auto,w_*`, `g_auto` untuk crop | Tidak perlu server pengolah gambar dan CDN gambar sudah termasuk. Kuota credit (storage + bandwidth + transformasi) harus dipantau |
