@@ -6,7 +6,7 @@ RUN npm install --no-audit --no-fund
 COPY . .
 RUN node scripts/tokens.mjs && node scripts/build.mjs all
 
-FROM golang:1.23-alpine AS go
+FROM golang:1.26-alpine AS go
 WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download
